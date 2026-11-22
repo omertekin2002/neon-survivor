@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=1">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap');
 
   :root{
     --cyan:#05f2f2;
@@ -25,13 +25,23 @@
     --rar-rare:#4fa8ff;
     --rar-epic:#c86bff;
     --rar-evo:#f9e838;
+    /* menu design system: one display face for labels and numbers, one condensed
+       face for anything you actually read, and a single line/glass vocabulary */
+    --font-display:'Orbitron','Segoe UI',Arial,sans-serif;
+    --font-body:'Rajdhani','Segoe UI',Arial,sans-serif;
+    --ink:#eafcff;
+    --ink-dim:#9fb3c8;
+    --ink-mute:#5b7185;
+    --line:rgba(5,242,242,0.2);
+    --line-soft:rgba(255,255,255,0.09);
+    --glass:rgba(8,11,26,0.86);
   }
   *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
   html,body{
     margin:0; padding:0; width:100%; height:100%; overflow:hidden;
     background:var(--bg0);
-    font-family:'Orbitron','Segoe UI',Arial,sans-serif;
-    color:#eafcff;
+    font-family:var(--font-display);
+    color:var(--ink);
     touch-action:manipulation;
     user-select:none;
   }
@@ -46,13 +56,17 @@
   }
 
   .overlay{
-    position:absolute; inset:0;
+    position:absolute; inset:0; z-index:4;
     display:flex; align-items:center; justify-content:center;
     justify-content:flex-start;
     justify-content:safe center;
     flex-direction:column;
     text-align:center;
-    background:radial-gradient(ellipse at center, rgba(10,10,30,0.55) 0%, rgba(3,3,10,0.93) 75%);
+    /* in-run menus sit over a frozen arena: blur it back so the HUD and the
+       last toast stop competing with the thing you are reading */
+    background:radial-gradient(ellipse at center, rgba(8,10,28,0.62) 0%, rgba(3,3,10,0.9) 72%);
+    -webkit-backdrop-filter:blur(5px);
+    backdrop-filter:blur(5px);
     padding-top:max(18px, env(safe-area-inset-top));
     padding-right:max(16px, env(safe-area-inset-right));
     padding-bottom:max(18px, env(safe-area-inset-bottom));
@@ -64,136 +78,421 @@
   .hidden{ display:none !important; }
 
   .title{
-    font-size:clamp(34px,8.5vw,80px);
+    font-size:clamp(26px,4.8vw,42px);
     font-weight:900;
-    letter-spacing:6px;
-    margin:0 0 4px 0;
+    letter-spacing:5px;
+    margin:2px 0 14px 0;
     color:#fff;
     text-shadow:
       0 0 6px var(--cyan),
-      0 0 18px var(--cyan),
-      0 0 40px var(--magenta),
-      0 0 80px var(--magenta);
-    animation:flicker 3.5s infinite;
+      0 0 20px rgba(5,242,242,0.7),
+      0 0 46px rgba(255,46,166,0.55);
   }
+  .flicker{ animation:flicker 3.5s infinite; }
   @keyframes flicker{
     0%,19%,21%,23%,25%,54%,56%,100%{ opacity:1; }
     20%,24%,55%{ opacity:0.82; }
   }
+  /* the kicker above every screen title: a short label between two hairlines */
   .subtitle{
+    display:flex; align-items:center; justify-content:center; gap:12px;
     color:var(--cyan);
     letter-spacing:4px;
-    font-size:clamp(11px,2.4vw,15px);
-    margin-bottom:18px;
-    text-shadow:0 0 8px var(--cyan);
-    opacity:0.9;
+    font-size:11px;
+    font-weight:700;
+    margin-bottom:4px;
+    text-shadow:0 0 8px rgba(5,242,242,0.7);
   }
+  .subtitle::before, .subtitle::after{
+    content:''; flex:0 0 28px; height:1px;
+    background:linear-gradient(90deg, transparent, currentColor);
+  }
+  .subtitle::after{ transform:scaleX(-1); }
+
+  /* Panels are hard-edged glass with two lit corner brackets: the cockpit
+     language the HUD already speaks, instead of soft rounded web cards. */
   .panel{
-    background:rgba(10,12,28,0.78);
-    border:1px solid rgba(5,242,242,0.35);
-    box-shadow:0 0 30px rgba(5,242,242,0.15), inset 0 0 40px rgba(255,46,166,0.05);
-    border-radius:14px;
-    padding:18px 24px;
+    position:relative;
+    background:linear-gradient(180deg, rgba(13,17,36,0.9), rgba(7,9,22,0.92));
+    border:1px solid var(--line);
+    border-radius:6px;
+    box-shadow:0 22px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+    padding:18px 22px;
     max-width:560px;
     width:100%;
-    backdrop-filter:blur(6px);
   }
-  /* Keep the complete pre-run decision on one desktop screen. Five compact pilot
-     cards fit in one row here; phone widths still collapse to the two-column
-     layout below and remain vertically scrollable. */
-  #startScreen .panel{ max-width:760px; }
+  .panel::before, .panel::after{
+    content:''; position:absolute; width:16px; height:16px; pointer-events:none;
+    border:2px solid var(--cyan);
+    filter:drop-shadow(0 0 4px var(--cyan));
+  }
+  .panel::before{ top:-1px; left:-1px; border-right:none; border-bottom:none; border-top-left-radius:6px; }
+  .panel::after{ bottom:-1px; right:-1px; border-left:none; border-top:none; border-bottom-right-radius:6px; }
+  /* a numbered section label inside a panel: "01  THREAT PROFILE ———" */
+  .panelHead{
+    display:flex; align-items:center; gap:10px;
+    font-size:10.5px; font-weight:700; letter-spacing:3px; color:#cfe3f2;
+    margin:0 0 10px;
+  }
+  .panelHead i{
+    font-style:normal; color:var(--cyan); font-size:9.5px; letter-spacing:1px;
+    padding:2px 5px; border:1px solid var(--line); border-radius:3px;
+  }
+  .panelHead::after{ content:''; flex:1; height:1px; background:linear-gradient(90deg, var(--line), transparent); }
+
   .btn{
-    font-family:inherit;
+    position:relative; overflow:hidden;
+    font-family:var(--font-display);
     font-weight:700;
-    letter-spacing:2px;
-    font-size:16px;
-    color:#03151a;
-    background:linear-gradient(180deg,var(--cyan),#02b8b8);
+    letter-spacing:2.5px;
+    font-size:15px;
+    color:#021417;
+    background:linear-gradient(180deg,#7bfdfd 0%, var(--cyan) 42%, #03bdbd 100%);
     border:none;
-    border-radius:10px;
+    border-radius:4px;
     padding:13px 30px;
     margin-top:12px;
     cursor:pointer;
-    box-shadow:0 0 18px rgba(5,242,242,0.55), 0 4px 0 #027878;
-    transition:transform .08s ease, box-shadow .08s ease, filter .1s ease;
+    box-shadow:0 0 0 1px rgba(5,242,242,0.7), 0 0 24px rgba(5,242,242,0.45), inset 0 -3px 0 rgba(0,0,0,0.2);
+    transition:transform .08s ease, box-shadow .15s ease, filter .15s ease, color .15s ease;
   }
-  .btn:active{ transform:translateY(3px); box-shadow:0 0 12px rgba(5,242,242,0.5), 0 1px 0 #027878; }
+  /* a light sweep on hover/focus: the button answers before you click it */
+  .btn::after{
+    content:''; position:absolute; top:0; bottom:0; left:-70%; width:45%;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,0.5), transparent);
+    transform:skewX(-20deg); pointer-events:none;
+    transition:left .5s ease;
+  }
+  .btn:hover::after, .btn:focus-visible::after{ left:130%; }
+  .btn:hover{ filter:brightness(1.08); box-shadow:0 0 0 1px rgba(5,242,242,0.9), 0 0 34px rgba(5,242,242,0.65), inset 0 -3px 0 rgba(0,0,0,0.2); }
+  .btn:active{ transform:translateY(1px) scale(0.99); }
   .btn:focus-visible, .iconBtn:focus-visible, .classCard:focus-visible,
   .diffBtn:focus-visible, .card:focus-visible{
     outline:2px solid #fff;
     outline-offset:3px;
   }
   .btn:disabled{ filter:grayscale(1) brightness(0.6); cursor:default; }
+  .btn:disabled::after{ display:none; }
   .btn.secondary{
-    background:linear-gradient(180deg,#3a3f55,#22263a);
-    color:#dfe6ff;
-    box-shadow:0 0 12px rgba(120,140,255,0.25), 0 4px 0 #14172a;
+    color:#dfe9ff;
+    background:linear-gradient(180deg, rgba(24,30,58,0.92), rgba(12,15,32,0.92));
+    box-shadow:inset 0 0 0 1px rgba(150,175,255,0.24);
   }
-  .btn.small{ font-size:12px; padding:9px 16px; letter-spacing:1px; margin-top:0; }
+  .btn.secondary::after{ background:linear-gradient(100deg, transparent, rgba(5,242,242,0.22), transparent); }
+  .btn.secondary:hover, .btn.secondary:focus-visible{
+    color:#fff; filter:none;
+    box-shadow:inset 0 0 0 1px var(--cyan), 0 0 18px rgba(5,242,242,0.22);
+  }
+  .btn.small{ font-size:12px; padding:9px 16px; letter-spacing:1.5px; margin-top:0; }
   .btn.danger-confirm{
     color:#fff;
     background:linear-gradient(180deg,#ff4268,#9d1635);
-    box-shadow:0 0 18px rgba(255,46,106,0.45), 0 4px 0 #5f0c22;
+    box-shadow:0 0 0 1px #ff5f7a, 0 0 20px rgba(255,46,106,0.5);
+  }
+  .btn.danger-confirm:hover, .btn.danger-confirm:focus-visible{ box-shadow:0 0 0 1px #ff8aa8, 0 0 26px rgba(255,46,106,0.65); }
+
+  /* keycaps: controls read as keys, not as yellow words in a sentence */
+  kbd{
+    display:inline-block; min-width:22px; padding:3px 6px 2px;
+    font:700 9.5px/1.2 var(--font-display); letter-spacing:1px; color:#eafcff; text-align:center;
+    background:linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
+    border:1px solid rgba(255,255,255,0.2); border-bottom-width:2px; border-radius:4px;
   }
   .controls{
-    display:flex; justify-content:center; gap:22px; margin-top:14px;
-    font-size:11.5px; color:#9fb3c8; letter-spacing:1px; flex-wrap:wrap;
+    display:flex; justify-content:center; gap:8px 18px; margin-top:14px; flex-wrap:wrap;
+    font:600 13px/1.2 var(--font-body); color:var(--ink-dim); letter-spacing:0.4px;
   }
-  .controls b{ color:var(--yellow); text-shadow:0 0 6px rgba(249,232,56,0.6); }
+  .controls > div{ display:flex; align-items:center; gap:6px; }
   .touchControls{
-    display:none; justify-content:center; gap:8px; flex-wrap:wrap;
-    margin-top:12px; color:#9fb3c8; font:600 12px/1.45 'Segoe UI',Arial,sans-serif;
+    display:none; justify-content:center; gap:8px 14px; flex-wrap:wrap;
+    margin-top:12px; color:var(--ink-dim); font:600 13px/1.45 var(--font-body);
   }
   .touchControls b{ color:var(--yellow); }
   body.touch-mode .desktopControls{ display:none !important; }
   body.touch-mode .touchControls{ display:flex; }
-  .bestscore{ margin-top:8px; color:var(--yellow); font-size:12.5px; letter-spacing:2px; text-shadow:0 0 8px rgba(249,232,56,0.5); }
+  .bestscore{ margin-top:8px; color:var(--yellow); font-size:12px; letter-spacing:2px; text-shadow:0 0 8px rgba(249,232,56,0.5); }
 
-  .introCopy, .classCard .cPerk, .classCard .cLock, .diffBlurb,
-  .card .cdesc, #luHint, .statRow{
-    font-family:'Segoe UI',Arial,sans-serif;
+  .introCopy, .classCard .cPerk, .diffBlurb,
+  .card .cdesc, #luHint, .statRow, .pdPerk{
+    font-family:var(--font-body);
     letter-spacing:0.2px;
   }
 
-  /* ---------- difficulty select ---------- */
-  .diffRow{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
-  .diffBtn{
-    pointer-events:auto; cursor:pointer;
-    flex:1 1 0; min-width:96px; max-width:160px;
-    padding:8px 6px; border-radius:10px;
-    background:rgba(14,16,32,0.85);
-    border:1px solid rgba(255,255,255,0.15);
-    transition:border-color .12s ease, box-shadow .12s ease, transform .12s ease;
+  /* a notice line on the result screen: unlocks, achievements, next goal */
+  .notice{
+    display:flex; align-items:center; gap:8px; text-align:left;
+    margin-top:8px; padding:8px 12px; border-radius:3px;
+    font:700 13px/1.3 var(--font-body); letter-spacing:0.5px;
+    color:var(--nc, var(--ink-dim));
+    border-left:2px solid var(--nc, var(--ink-mute));
+    background:linear-gradient(90deg, color-mix(in srgb, var(--nc, #5b7185) 14%, transparent), transparent 80%);
   }
-  .diffBtn:hover, .diffBtn:focus{ outline:none; transform:translateY(-2px); }
-  .diffBtn .dName{ font-size:11px; font-weight:900; letter-spacing:1.5px; }
-  .diffBtn .dMult{ font-size:8.5px; letter-spacing:1px; color:#7f97ad; margin-top:2px; }
-  .diffBtn.sel{ box-shadow:0 0 20px currentColor; }
-  .diffBlurb{ font-size:9.5px; letter-spacing:1px; color:#7f97ad; margin-top:7px; min-height:13px; }
+  .notice.gold{ --nc:var(--yellow); }
+  .notice.green{ --nc:var(--green); }
 
-  /* ---------- class select ---------- */
-  .classGrid{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:4px 0 2px; }
-  .classCard{
-    pointer-events:auto;
-    width:132px; padding:12px 10px;
-    background:rgba(14,16,32,0.85);
-    border:1px solid rgba(5,242,242,0.3);
-    border-radius:12px; cursor:pointer;
-    transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease;
-    text-align:center;
+  /* ======================= START SCREEN ======================= */
+  #startScreen{
+    background:
+      radial-gradient(ellipse 70% 50% at 50% 108%, rgba(255,46,166,0.22), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 50% -10%, rgba(5,242,242,0.12), transparent 70%),
+      #04040d;
+    -webkit-backdrop-filter:none; backdrop-filter:none;
   }
-  .classCard:hover, .classCard:focus{ transform:translateY(-4px); border-color:var(--cyan); box-shadow:0 0 22px rgba(5,242,242,0.3); outline:none; }
-  .classCard.sel{ border-color:var(--yellow); box-shadow:0 0 26px rgba(249,232,56,0.4); transform:translateY(-4px); }
-  .classCard.locked{ opacity:0.45; filter:grayscale(0.7); cursor:not-allowed; }
-  .classCard.locked:hover{ transform:none; box-shadow:none; border-color:rgba(5,242,242,0.3); }
-  .classCard .cIcon{ font-size:26px; margin-bottom:4px; }
-  .classCard .cTitle{ font-size:12px; font-weight:900; letter-spacing:1.5px; color:#fff; }
-  .classCard .cRole{ font-size:9px; letter-spacing:1px; color:var(--cyan); margin:3px 0 6px; }
-  .classCard .cPerk{ font-size:9.5px; color:#9fb3c8; line-height:1.35; }
-  .classCard .cLock{ font-size:9px; color:var(--orange); margin-top:6px; line-height:1.3; }
+  /* A synthwave floor that scrolls toward the horizon. The grid is a transformed
+     child of a 3D-tilted plane, so the motion is a compositor-only translate and
+     the menu costs nothing while the game itself is idle. */
+  .menuBg{ position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+  .bgHorizon{
+    position:absolute; left:0; right:0; top:62%; height:2px;
+    background:linear-gradient(90deg, transparent, rgba(255,46,166,0.9) 30%, rgba(255,120,200,1) 50%, rgba(255,46,166,0.9) 70%, transparent);
+    box-shadow:0 0 30px 6px rgba(255,46,166,0.35);
+  }
+  .bgSun{
+    position:absolute; left:50%; top:62%; width:min(52vw,520px); aspect-ratio:2/1;
+    transform:translate(-50%,-100%);
+    border-radius:999px 999px 0 0;
+    background:
+      repeating-linear-gradient(180deg, transparent 0 14px, #04040d 14px 18px),
+      linear-gradient(180deg, rgba(249,232,56,0.32), rgba(255,46,166,0.22) 70%, rgba(255,46,166,0.05));
+    -webkit-mask-image:linear-gradient(180deg, #000 30%, transparent 100%);
+    mask-image:linear-gradient(180deg, #000 30%, transparent 100%);
+    opacity:0.55;
+  }
+  .bgFloor{
+    position:absolute; left:-60%; right:-60%; top:62%; bottom:-30%;
+    overflow:hidden;
+    transform-origin:50% 0;
+    transform:perspective(360px) rotateX(62deg);
+    -webkit-mask-image:linear-gradient(180deg, transparent 0%, #000 30%);
+    mask-image:linear-gradient(180deg, transparent 0%, #000 30%);
+  }
+  .bgFloor i{
+    position:absolute; left:0; right:0; top:-80px; bottom:0;
+    background-image:
+      linear-gradient(rgba(255,46,166,0.55) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(5,242,242,0.4) 2px, transparent 2px);
+    background-size:80px 80px;
+    animation:gridRun 2.4s linear infinite;
+  }
+  @keyframes gridRun{ from{ transform:translateY(0); } to{ transform:translateY(80px); } }
+
+  .startLayout{
+    position:relative; z-index:1;
+    width:min(1140px,100%);
+    display:grid;
+    grid-template-columns:minmax(330px, 440px) minmax(0, 620px);
+    grid-template-areas:
+      "brand setup"
+      "brief setup"
+      "meta  deploy";
+    grid-template-rows:auto 1fr auto;
+    column-gap:clamp(28px,4vw,60px); row-gap:16px;
+    justify-content:center;
+    text-align:left;
+    margin:auto 0;
+  }
+  .brand{ grid-area:brand; }
+  .brand .subtitle{ justify-content:flex-start; }
+  .brand .subtitle::before{ display:none; }
+  .brandTitle{
+    display:flex; flex-direction:column;
+    font-size:clamp(46px,6.6vw,92px);
+    line-height:0.94; letter-spacing:7px;
+    margin:6px 0 0;
+  }
+  .brandTitle .b2{
+    color:#ffe1f2;
+    text-shadow:0 0 6px var(--magenta), 0 0 22px var(--magenta), 0 0 54px rgba(255,46,166,0.7);
+  }
+  .briefing{ grid-area:brief; display:flex; flex-direction:column; gap:8px; align-self:start; }
+  .verb{
+    display:grid; grid-template-columns:100px 1fr; align-items:baseline; gap:12px;
+    padding:8px 12px; border-radius:2px;
+    border-left:2px solid var(--vc);
+    background:linear-gradient(90deg, color-mix(in srgb, var(--vc) 12%, transparent), transparent 75%);
+  }
+  .verb b{ font-size:11px; letter-spacing:2.5px; color:var(--vc); text-shadow:0 0 8px color-mix(in srgb, var(--vc) 60%, transparent); }
+  .verb span{ font:600 14.5px/1.3 var(--font-body); color:#cfe3f2; letter-spacing:0.2px; }
+  .objective{
+    margin-top:4px; padding:10px 12px; border-radius:4px;
+    border:1px dashed rgba(249,232,56,0.32);
+    background:rgba(249,232,56,0.04);
+    font:600 14px/1.4 var(--font-body); color:var(--ink-dim); letter-spacing:0.3px;
+  }
+  .objective b{ font-family:var(--font-display); font-size:11px; letter-spacing:1.5px; color:var(--yellow); }
+  .objective .obLabel{ display:block; font:700 9.5px var(--font-display); letter-spacing:3px; color:var(--yellow); margin-bottom:3px; }
+  #winLine b{ display:inline-block; margin-top:4px; }
+  .meta{ grid-area:meta; display:flex; flex-direction:column; gap:10px; align-self:end; }
+  .meta .bestscore{ margin:0; font-size:11px; }
+  #achBtn{ align-self:flex-start; display:flex; align-items:center; gap:10px; }
+  #achBtnCount{
+    font-size:10px; padding:2px 7px; border-radius:3px;
+    color:var(--yellow); background:rgba(249,232,56,0.1); border:1px solid rgba(249,232,56,0.3);
+  }
+
+  .setup{ grid-area:setup; max-width:none; padding:18px 20px 20px;
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  .setup .panelHead + *{ margin-bottom:0; }
+  .setupGap{ height:16px; }
+
+  /* ---------- difficulty select: a three-way segmented control ---------- */
+  .diffRow{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .diffBtn{
+    position:relative;
+    pointer-events:auto; cursor:pointer;
+    padding:10px 6px 9px; border-radius:4px; text-align:center;
+    background:rgba(255,255,255,0.03);
+    border:1px solid var(--line-soft);
+    transition:border-color .12s ease, box-shadow .12s ease, background .12s ease, transform .12s ease;
+  }
+  .diffBtn::after{
+    content:''; position:absolute; left:18%; right:18%; bottom:-1px; height:2px;
+    background:currentColor; box-shadow:0 0 10px currentColor;
+    opacity:0; transform:scaleX(0.3); transition:opacity .15s ease, transform .15s ease;
+  }
+  .diffBtn:hover, .diffBtn:focus{ outline:none; border-color:color-mix(in srgb, currentColor 45%, transparent); transform:translateY(-1px); }
+  .diffBtn.sel{
+    border-color:currentColor;
+    background:color-mix(in srgb, currentColor 10%, transparent);
+    box-shadow:0 0 22px -6px currentColor, inset 0 0 20px -10px currentColor;
+  }
+  .diffBtn.sel::after{ opacity:1; transform:none; }
+  .diffBtn .dName{ font-size:11.5px; font-weight:900; letter-spacing:2px; }
+  .diffBtn .dMult{ font-size:8.5px; letter-spacing:1px; color:#7f97ad; margin-top:3px; }
+  .dPips{ display:flex; gap:3px; justify-content:center; margin-top:6px; }
+  .dPips i{ width:14px; height:3px; border-radius:2px; background:rgba(255,255,255,0.12); }
+  .dPips i.on{ background:currentColor; box-shadow:0 0 6px currentColor; }
+  .diffBlurb{ font-size:13.5px; font-weight:600; letter-spacing:0.3px; color:var(--ink-dim); margin-top:8px; min-height:18px; }
+
+  /* ---------- pilot select: a roster strip plus a detail readout ---------- */
+  .classGrid{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+  .classCard{
+    --pc:var(--cyan);
+    position:relative;
+    pointer-events:auto;
+    padding:10px 4px 9px;
+    background:rgba(255,255,255,0.03);
+    border:1px solid var(--line-soft);
+    border-radius:4px; cursor:pointer;
+    transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease, background .12s ease;
+    text-align:center; min-width:0;
+  }
+  .classCard::after{
+    content:''; position:absolute; left:18%; right:18%; bottom:-1px; height:2px;
+    background:var(--pc); box-shadow:0 0 10px var(--pc);
+    opacity:0; transform:scaleX(0.3); transition:opacity .15s ease, transform .15s ease;
+  }
+  .classCard:hover, .classCard:focus{ transform:translateY(-2px); border-color:color-mix(in srgb, var(--pc) 55%, transparent); outline:none; }
+  .classCard.sel{
+    border-color:var(--pc);
+    background:color-mix(in srgb, var(--pc) 11%, transparent);
+    box-shadow:0 0 22px -6px var(--pc), inset 0 0 22px -12px var(--pc);
+  }
+  .classCard.sel::after{ opacity:1; transform:none; }
+  .classCard.locked{ cursor:not-allowed; border-style:dashed; }
+  .classCard.locked:hover{ transform:none; border-color:rgba(255,255,255,0.18); }
+  .classCard .cIcon{ font-size:24px; line-height:30px; height:30px; color:var(--pc); text-shadow:0 0 14px var(--pc); }
+  .classCard.locked .cIcon{ color:#3c4a5a; text-shadow:none; }
+  .classCard .cTitle{ font-size:9.5px; font-weight:900; letter-spacing:1.2px; color:#fff; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .classCard.locked .cTitle{ color:#5b7185; }
+  .classCard .cLockGlyph{ position:absolute; top:4px; right:5px; font-size:9px; opacity:0.7; }
+
+  .pilotDetail{
+    --pc:var(--cyan);
+    display:grid; grid-template-columns:112px minmax(0,1fr); gap:18px; align-items:center;
+    margin-top:12px; padding:14px 16px; border-radius:4px;
+    background:linear-gradient(110deg, color-mix(in srgb, var(--pc) 10%, transparent), rgba(255,255,255,0.02) 55%);
+    border:1px solid color-mix(in srgb, var(--pc) 30%, transparent);
+    min-height:150px;
+  }
+  .pdArt{ position:relative; width:112px; height:112px; display:grid; place-items:center; }
+  .pdArt::before{
+    content:''; position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(from 0deg, transparent 0 20%, var(--pc) 25%, transparent 30% 70%, var(--pc) 75%, transparent 80%);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+    mask:radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+    animation:spin 6s linear infinite;
+    opacity:0.9;
+  }
+  .pdArt::after{
+    content:''; position:absolute; inset:12px; border-radius:50%;
+    border:1px dashed color-mix(in srgb, var(--pc) 45%, transparent);
+    background:radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent), transparent 70%);
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .pdIcon{ position:relative; z-index:1; font-size:46px; color:var(--pc); text-shadow:0 0 18px var(--pc), 0 0 40px var(--pc); }
+  .pdHead{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .pdName{ font-size:20px; font-weight:900; letter-spacing:3px; color:#fff; text-shadow:0 0 12px color-mix(in srgb, var(--pc) 70%, transparent); }
+  .pdRole{ font-size:9.5px; font-weight:700; letter-spacing:2px; color:var(--pc); }
+  .pdPerk{ font-size:14.5px; font-weight:600; line-height:1.3; color:#cfe3f2; margin:4px 0 10px; min-height:19px; }
+  .pdStats{ display:grid; grid-template-columns:1fr 1fr; gap:7px 18px; transition:opacity .2s ease, filter .2s ease; }
+  .pdStat{ display:grid; grid-template-columns:76px 1fr; align-items:center; gap:8px; font-size:8.5px; letter-spacing:1.3px; color:var(--ink-dim); }
+  .pdBar{ height:5px; border-radius:3px; background:rgba(255,255,255,0.08); overflow:hidden; }
+  .pdBar i{ display:block; height:100%; background:var(--pc); box-shadow:0 0 8px var(--pc); transition:width .25s ease; }
+  .pdDash{ display:flex; gap:3px; }
+  .pdDash i{ flex:1; height:5px; border-radius:2px; background:rgba(255,255,255,0.08); }
+  .pdDash i.on{ background:var(--pc); box-shadow:0 0 6px var(--pc); }
+  .pilotDetail.locked{ --pc:#5b7185; border-style:dashed; }
+  .pilotDetail.locked .pdIcon{ text-shadow:none; color:#3c4a5a; }
+  .pilotDetail.locked .pdArt::before{ animation:none; opacity:0.35; }
+  .pilotDetail.locked .pdPerk{ color:var(--orange); }
+  .pilotDetail.locked .pdStats{ opacity:0.25; filter:blur(1.5px); }
+
+  .deploy{ grid-area:deploy; display:flex; }
+  #startBtn{
+    flex:1; margin:0; padding:15px 20px 13px;
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    font-size:19px; letter-spacing:4px;
+  }
+  #startBtn small{ font-size:9.5px; letter-spacing:2.5px; opacity:0.72; font-weight:700; }
+  .keyStrip{ position:relative; z-index:1; margin-top:20px; }
+
+  @media (max-width:900px){
+    .startLayout{
+      grid-template-columns:minmax(0,1fr);
+      grid-template-areas: "brand" "setup" "deploy" "brief" "meta";
+      grid-template-rows:none;
+      width:min(560px,100%);
+      row-gap:14px;
+    }
+    .brand{ text-align:center; }
+    .brand .subtitle{ justify-content:center; }
+    .brand .subtitle::before{ display:block; }
+    .brandTitle{ flex-direction:row; justify-content:center; gap:0.32em; font-size:clamp(32px,9vw,60px); letter-spacing:4px; }
+    /* the run starts from a button that is always on screen, not one the player
+       has to scroll past the whole briefing to find */
+    .deploy{
+      position:sticky; bottom:calc(-1 * max(18px, env(safe-area-inset-bottom))); z-index:3;
+      margin:0 -16px; padding:12px 16px max(14px, env(safe-area-inset-bottom));
+      background:linear-gradient(180deg, rgba(4,4,13,0), rgba(4,4,13,0.92) 30%, #04040d);
+    }
+    .meta{ align-items:center; text-align:center; padding-bottom:6px; }
+    #achBtn{ align-self:center; }
+    .verb{ background:linear-gradient(90deg, color-mix(in srgb, var(--vc) 16%, rgba(6,9,22,0.82)), rgba(6,9,22,0.72) 75%); }
+    .objective{ background:rgba(8,10,24,0.84); }
+    .keyStrip{ display:none; }
+    .bgSun{ width:80vw; }
+  }
+  @media (max-width:520px){
+    .setup{ padding:14px 12px 14px; }
+    .classGrid{ gap:4px; }
+    .classCard{ padding:8px 2px 7px; }
+    .classCard .cIcon{ font-size:20px; height:26px; line-height:26px; }
+    .classCard .cTitle{ font-size:7.5px; letter-spacing:0.5px; }
+    .pilotDetail{ grid-template-columns:72px minmax(0,1fr); gap:12px; padding:12px; min-height:0; }
+    .pdArt{ width:72px; height:72px; }
+    .pdArt::after{ inset:8px; }
+    .pdIcon{ font-size:30px; }
+    .pdName{ font-size:16px; letter-spacing:2px; }
+    .pdPerk{ font-size:13.5px; margin:3px 0 8px; }
+    .pdStats{ grid-template-columns:1fr; gap:5px; }
+    .pdStat{ grid-template-columns:76px 1fr; gap:6px; letter-spacing:1px; }
+    .verb{ grid-template-columns:1fr; gap:2px; }
+    .diffBtn .dName{ font-size:10px; letter-spacing:1px; }
+  }
 
   /* ---------- HUD ---------- */
-  #hud{ position:absolute; inset:0; pointer-events:none; }
+  #hud{ position:absolute; inset:0; z-index:2; pointer-events:none; }
   #topbar{
     position:absolute; top:0; left:0; right:0;
     display:flex; align-items:flex-start; justify-content:space-between;
@@ -393,33 +692,47 @@
 
   /* ---------- stats / loadout ---------- */
   #statsScreen{ z-index:6; }
-  .statPanel{ max-width:660px; width:100%; text-align:left; max-height:60vh; overflow-y:auto; overflow-x:hidden; }
+  /* a scrolling list lives inside a bracketed sheet, so the corner brackets stay
+     pinned to the frame instead of scrolling away with the rows */
+  .sheet{ max-width:760px; padding:0; }
+  .statPanel{ width:100%; text-align:left; max-height:min(62vh,540px); overflow-y:auto; overflow-x:hidden; padding:16px 20px; }
+  @media (min-width:760px){
+    .statPanel .statGrid{ display:grid; grid-template-columns:1fr 1fr; column-gap:24px; }
+  }
   .statPanel::-webkit-scrollbar{ width:8px; }
   .statPanel::-webkit-scrollbar-track{ background:rgba(255,255,255,0.04); border-radius:4px; }
   .statPanel::-webkit-scrollbar-thumb{ background:rgba(5,242,242,0.35); border-radius:4px; }
   .statGrid{ display:flex; flex-direction:column; gap:2px; }
-  .statSection{ font-size:11px; letter-spacing:2px; color:var(--yellow); margin:14px 0 6px; text-shadow:0 0 6px rgba(249,232,56,0.5); }
+  .statSection{
+    display:flex; align-items:center; gap:10px;
+    font-size:10.5px; letter-spacing:3px; color:var(--yellow); margin:16px 0 6px; text-shadow:0 0 6px rgba(249,232,56,0.5);
+  }
+  .statSection::after{ content:''; flex:1; height:1px; background:linear-gradient(90deg, rgba(249,232,56,0.3), transparent); }
   .statSection:first-child{ margin-top:0; }
   .statRow{
     display:flex; justify-content:space-between; gap:10px;
-    font-size:12px; padding:5px 4px; letter-spacing:0.5px;
+    font-size:14px; font-weight:600; padding:5px 4px; letter-spacing:0.4px;
     border-bottom:1px solid rgba(255,255,255,0.06);
   }
+  .statPanel .statGrid.single{ grid-template-columns:1fr; }
+  .statRow.wide{ grid-column:1 / -1; }
   .statRow span{ color:#a9c3d8; }
-  .statRow b{ color:#fff; text-shadow:0 0 4px rgba(5,242,242,0.4); white-space:nowrap; }
+  .statRow b{ color:#fff; text-shadow:0 0 4px rgba(5,242,242,0.4); text-align:right; }
 
   /* evolution tracker: the requirements, spelled out, with live progress */
   .evoRow{
     display:flex; align-items:center; gap:9px;
-    padding:6px 4px; border-bottom:1px solid rgba(255,255,255,0.06);
+    padding:7px 6px; border-bottom:1px solid rgba(255,255,255,0.06);
+    border-radius:4px; transition:background .12s ease;
   }
+  .evoRow:hover{ background:rgba(5,242,242,0.04); }
   .evoRow .eIcon{ font-size:17px; width:22px; text-align:center; flex:0 0 auto; }
   .evoRow .eBody{ flex:1 1 auto; min-width:0; }
   .evoRow .eName{ font-size:11px; font-weight:700; letter-spacing:1px; color:#fff; }
-  .evoRow .eReq{ font-size:9.5px; color:#7f97ad; letter-spacing:0.5px; margin-top:2px; }
+  .evoRow .eReq{ font-size:10px; color:#7f97ad; letter-spacing:0.4px; margin-top:2px; }
   .evoRow .eReq i{ font-style:normal; color:#5b7185; }
   .evoRow .eReq i.met{ color:var(--green); }
-  .evoRow .eTag{ font-size:8.5px; letter-spacing:1.5px; flex:0 0 auto; padding:2px 7px; border-radius:8px; border:1px solid currentColor; }
+  .evoRow .eTag{ font-size:8.5px; letter-spacing:1.5px; flex:0 0 auto; padding:2px 7px; border-radius:3px; border:1px solid currentColor; }
   .evoRow.owned{ opacity:0.55; }
   .evoRow.owned .eTag{ color:var(--rar-evo); }
   .evoRow.ready .eTag{ color:var(--rar-evo); box-shadow:0 0 12px rgba(249,232,56,0.5); }
@@ -427,18 +740,23 @@
 
   /* achievements: the same row language as the evolution tracker */
   #achScreen{ z-index:6; }
-  #achSummary{ margin:0 0 10px; }
   .achRow{ outline:none; }
-  .achRow:focus-visible{ outline:2px solid #fff; outline-offset:-2px; border-radius:6px; }
+  .achRow:focus-visible{ outline:2px solid #fff; outline-offset:-2px; border-radius:4px; }
   .achRow .eIcon{ color:#5b7185; }
   .achRow.earned .eIcon{ color:var(--yellow); text-shadow:0 0 10px rgba(249,232,56,0.6); }
   .achRow.earned .eTag{ color:var(--green); }
   .achRow:not(.earned) .eName{ color:#a9c3d8; }
   .achRow:not(.earned) .eTag{ color:#5b7185; }
+  .achRow .eReq{ font-family:var(--font-body); font-size:13px; font-weight:600; }
+  .achBar{ height:3px; margin-top:5px; border-radius:2px; background:rgba(255,255,255,0.08); overflow:hidden; max-width:220px; }
+  .achBar i{ display:block; height:100%; background:var(--cyan); box-shadow:0 0 6px var(--cyan); }
+  .achMeter{ width:min(320px,80%); height:4px; margin:0 auto 14px; border-radius:2px; background:rgba(255,255,255,0.08); overflow:hidden; }
+  .achMeter i{ display:block; height:100%; width:0; background:linear-gradient(90deg, var(--yellow), var(--orange)); box-shadow:0 0 10px rgba(249,232,56,0.6); transition:width .4s ease; }
+  #achSummary{ margin:0 0 8px; }
 
   /* ---------- level up ---------- */
   #levelupScreen{ z-index:5; }
-  .cards{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:14px; }
+  .cards{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; margin-top:16px; }
   /* queued level-ups chain back to back — brief lockout so the click that picked
      the last card cannot land on a fresh card that just appeared under the cursor */
   .cards.locked .card{ pointer-events:none; opacity:0.75; }
@@ -447,31 +765,31 @@
     /* the synergy line makes cards different heights, so the hotkey hint has to be
        pinned to the bottom or the row of [1] [2] [3] comes out ragged */
     display:flex; flex-direction:column;
-    width:158px;
-    background:linear-gradient(180deg, rgba(18,20,40,0.92), rgba(10,12,26,0.92));
+    width:196px;
+    background:linear-gradient(180deg, rgba(16,20,42,0.94), rgba(8,10,24,0.95));
     border:1px solid rgba(5,242,242,0.4);
-    border-radius:12px;
-    padding:14px 11px 11px;
+    border-radius:6px;
+    padding:18px 14px 12px;
     cursor:pointer;
     position:relative;
     transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease;
-    box-shadow:0 0 16px rgba(5,242,242,0.12);
+    box-shadow:0 10px 28px rgba(0,0,0,0.45), 0 0 16px rgba(5,242,242,0.12);
   }
-  .card:hover, .card:focus{ transform:translateY(-6px) scale(1.03); outline:none; }
-  .card .icon{ font-size:31px; margin-bottom:6px; text-shadow:0 0 14px currentColor; }
-  .card .cname{ font-size:12px; font-weight:700; letter-spacing:1px; color:#fff; margin-bottom:5px; }
-  .card .cdesc{ font-size:10.5px; color:#a9c3d8; line-height:1.4; min-height:42px; }
-  .card .ckey{ margin-top:8px; font-size:9.5px; color:var(--cyan); opacity:0.65; }
-  .card .ckeyNum{ margin-top:auto; padding-top:6px; font-size:9.5px; color:var(--cyan); opacity:0.65; }
+  .card:hover, .card:focus{ transform:translateY(-6px) scale(1.02); outline:none; }
+  .card .icon{ font-size:34px; margin-bottom:8px; text-shadow:0 0 16px currentColor; }
+  .card .cname{ font-size:12.5px; font-weight:700; letter-spacing:1.2px; color:#fff; margin-bottom:6px; }
+  .card .cdesc{ font-size:13.5px; font-weight:600; color:#b8d0e4; line-height:1.3; min-height:42px; }
+  .card .ckey{ margin-top:8px; font-size:9.5px; letter-spacing:1px; color:var(--cyan); opacity:0.78; }
+  .card .ckeyNum{ margin-top:auto; padding-top:8px; font-size:9.5px; letter-spacing:1.5px; color:var(--cyan); opacity:0.72; }
   .card .crar{
     position:absolute; top:-9px; left:50%; transform:translateX(-50%);
-    font-size:8.5px; letter-spacing:2px; padding:2px 9px; border-radius:9px;
-    background:#0a0c1a; border:1px solid currentColor; white-space:nowrap;
+    font-size:8.5px; font-weight:700; letter-spacing:2px; padding:2px 10px; border-radius:3px;
+    background:#080a18; border:1px solid currentColor; white-space:nowrap;
   }
   /* the concrete number a card moves, shown where the choice is made */
   .card .cprev{
-    margin-top:7px; font-size:9px; letter-spacing:0.5px; color:#7f97ad;
-    background:rgba(0,0,0,0.28); border-radius:6px; padding:3px 5px; white-space:nowrap;
+    margin-top:8px; font-size:9.5px; letter-spacing:0.5px; color:#8ba3b8;
+    background:rgba(0,0,0,0.34); border:1px solid rgba(255,255,255,0.06); border-radius:4px; padding:4px 6px; white-space:nowrap;
   }
   .card .cprev b{ color:#fff; font-weight:700; }
   .card .cprev i{ color:var(--green); font-style:normal; }
@@ -497,8 +815,8 @@
     margin:12px auto 0; max-width:600px;
   }
   .bsChip{
-    font-size:11.5px; line-height:1.1; padding:4px 8px; border-radius:8px;
-    background:rgba(10,12,28,0.72); border:1px solid rgba(255,255,255,0.13);
+    font-size:11.5px; line-height:1.1; padding:4px 8px; border-radius:4px;
+    background:rgba(10,12,28,0.8); border:1px solid rgba(255,255,255,0.14);
     color:#cfe3f2; white-space:nowrap;
   }
   .bsChip b{ font-size:9.5px; letter-spacing:0.5px; margin-left:3px; opacity:0.85; }
@@ -524,24 +842,65 @@
   @keyframes evoPulse{ 0%,100%{ box-shadow:0 0 22px rgba(249,232,56,0.35);} 50%{ box-shadow:0 0 42px rgba(249,232,56,0.7);} }
 
   #rerollRow{ display:flex; gap:10px; justify-content:center; margin-top:16px; pointer-events:auto; flex-wrap:wrap; }
-  #luHint{ font-size:9.5px; color:#5b7185; letter-spacing:1.5px; margin-top:8px; }
+  #luHint{ font-size:12.5px; font-weight:600; color:#6c849a; letter-spacing:0.6px; margin-top:8px; }
   #levelupScreen.banish .card{
     border-color:#ff5f7a;
     box-shadow:0 0 24px rgba(255,46,106,.35);
   }
   #levelupScreen.banish #luHint{ color:#ff8aa8; font-weight:700; }
 
+  /* ---------- pause ---------- */
+  .pauseWrap{ width:min(460px,100%); display:flex; flex-direction:column; align-items:stretch; }
+  #pauseMeta{ font-size:9.5px; letter-spacing:2.5px; color:var(--ink-dim); margin:-6px 0 14px; }
+  /* a run readout: one hairline grid, so four numbers read as one instrument */
+  .readout{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:1px;
+    background:var(--line); border:1px solid var(--line); border-radius:4px; overflow:hidden;
+  }
+  .readout > div{
+    background:rgba(8,11,26,0.94); padding:9px 6px 8px;
+    font-size:8px; letter-spacing:1.8px; color:var(--ink-mute); text-align:center;
+  }
+  .readout b{ display:block; font-size:16px; letter-spacing:1px; color:#fff; margin-top:3px; }
+  .readout b.gold{ color:var(--yellow); text-shadow:0 0 8px rgba(249,232,56,0.5); }
+  .menuList{ display:flex; flex-direction:column; gap:8px; margin-top:16px; }
+  .menuList .btn{ margin:0; width:100%; text-align:left; padding:14px 18px; }
+  .menuList .btn.secondary{ padding-left:20px; }
+  /* the lit edge says which row the pad or keyboard is on */
+  .menuList .btn.secondary::before{
+    content:''; position:absolute; left:0; top:20%; bottom:20%; width:3px; border-radius:0 2px 2px 0;
+    background:var(--cyan); box-shadow:0 0 8px var(--cyan); transform:scaleY(0); transition:transform .15s ease;
+  }
+  .menuList .btn.secondary:hover::before, .menuList .btn.secondary:focus-visible::before{ transform:none; }
+  .menuList .btn.danger-confirm::before{ background:#fff; box-shadow:0 0 8px #fff; transform:none; }
+  .pauseWrap .controls{ margin-top:18px; }
+
   /* ---------- game over ---------- */
-  #killedBy{ font-size:10px; letter-spacing:2.5px; color:#9fb3c8; margin-bottom:10px; }
+  .resultWrap{ width:min(760px,100%); display:flex; flex-direction:column; align-items:center; }
+  #goTitle{ color:#ffd0e6; text-shadow:0 0 8px var(--magenta), 0 0 24px var(--magenta), 0 0 56px rgba(255,46,166,0.6); font-size:clamp(28px,5.6vw,52px); margin-bottom:6px; }
+  #killedBy{ font-size:10px; letter-spacing:2.5px; color:#9fb3c8; margin-bottom:14px; }
   #killedBy b{ color:var(--magenta); text-shadow:0 0 8px rgba(255,46,166,0.6); }
   /* the run now has an ending, so the end screen has to be able to celebrate one */
-  #goTitle.won{ color:var(--yellow) !important; text-shadow:0 0 8px var(--yellow), 0 0 26px var(--orange), 0 0 60px var(--orange); }
+  #goTitle.won{ color:#fff8c4; text-shadow:0 0 8px var(--yellow), 0 0 26px var(--orange), 0 0 60px var(--orange); }
   #gameoverScreen.won #killedBy b{ color:var(--green); text-shadow:0 0 8px rgba(57,255,136,0.6); }
-  #goDiff{ font-size:9.5px; letter-spacing:2px; margin-bottom:6px; }
-  .scoreBig{ font-size:clamp(30px,7vw,52px); font-weight:900; color:var(--yellow); text-shadow:0 0 20px rgba(249,232,56,0.6); line-height:1.1; }
-  .goGrid{ display:flex; flex-wrap:wrap; gap:6px 0; margin-top:12px; }
-  .goCell{ width:50%; font-size:11px; letter-spacing:1px; color:#9fb3c8; text-align:left; padding:3px 8px; }
-  .goCell b{ display:block; font-size:15px; color:#fff; margin-top:1px; }
+  #gameoverScreen .subtitle{ color:var(--magenta); text-shadow:0 0 8px rgba(255,46,166,0.6); }
+  #gameoverScreen.won .subtitle{ color:var(--yellow); text-shadow:0 0 8px rgba(249,232,56,0.6); }
+  .resultPanel{ max-width:none; padding:18px 20px 20px; }
+  #goDiff{ font-size:9.5px; letter-spacing:2.5px; margin-bottom:12px; }
+  .scoreLabel{ font-size:9.5px; letter-spacing:4px; color:#9fb3c8; }
+  .scoreBig{ font-size:clamp(34px,7vw,58px); font-weight:900; color:var(--yellow); text-shadow:0 0 22px rgba(249,232,56,0.6); line-height:1.1; letter-spacing:2px; }
+  #newRecord{ display:inline-block; margin:6px 0 0; padding:3px 12px; border:1px solid rgba(249,232,56,0.45); border-radius:3px; font-size:10px; background:rgba(249,232,56,0.08); }
+  .readout.goGrid{ grid-template-columns:repeat(5,1fr); margin-top:16px; }
+  .goGrid .goCell{ font-size:8px; letter-spacing:1.4px; text-align:left; padding:9px 10px 8px; }
+  .goGrid .goCell b{ font-size:16px; }
+  .resultNotes{ display:flex; flex-direction:column; margin-top:6px; }
+  .resultNotes .notice:first-child{ margin-top:12px; }
+  .resultActions{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:16px; width:100%; }
+  .resultActions .btn{ margin:0; flex:1 1 180px; }
+  #continueBtn{ flex-basis:100%; }
+  @media (max-width:620px){
+    .readout.goGrid{ grid-template-columns:repeat(2,1fr); }
+  }
 
   /* ---------- joystick ---------- */
   #joystick{
@@ -567,15 +926,8 @@
   #vignette.on{ animation:dangerPulse .72s ease-in-out infinite; }
   @keyframes dangerPulse{ 0%,100%{ opacity:.38; } 50%{ opacity:.78; } }
 
-  footer.hint{
-    position:absolute; bottom:8px; left:0; right:0; text-align:center;
-    font-size:9.5px; letter-spacing:1.5px; color:#4a5c6d;
-  }
-
   @media (max-width:700px){
     #statsRight{ font-size:11px; }
-    .classCard{ width:calc(50% - 6px); max-width:150px; }
-    footer.hint{ display:none; }
     #bossBarWrap{ top:78px; width:70vw; }
     /* the boss plate is centred and 70vw wide, so right-aligned chips at the same
        height printed straight through the boss's name on a phone */
@@ -624,13 +976,13 @@
       position:absolute; left:13px; top:50%; transform:translateY(-50%);
       width:38px; margin:0; text-align:center; font-size:27px;
     }
-    .card .cname{ grid-column:1; margin:0 0 3px; font-size:12px; }
-    .card .cdesc{ grid-column:1 / 3; min-height:0; font-size:11.5px; line-height:1.35; }
-    .card .cprev{ grid-column:1; white-space:normal; font-size:9px; line-height:1.3; margin-top:5px; }
+    .card .cname{ grid-column:1; grid-row:1; margin:0 0 3px; font-size:12px; }
+    .card .cdesc{ grid-column:1 / 3; min-height:0; font-size:13.5px; line-height:1.3; }
+    .card .cprev{ grid-column:1 / 3; white-space:normal; font-size:9px; line-height:1.3; margin-top:5px; }
     .card .csyn{ grid-column:1 / 3; font-size:9px; margin-top:5px; padding-top:4px; }
     .card .cpips{ grid-column:2; grid-row:1; margin:1px 0 0; justify-content:flex-end; }
-    .card .ckey{ grid-column:2; grid-row:3; align-self:end; margin:5px 0 0; text-align:right; }
-    .card .ckeyNum{ position:absolute; right:8px; bottom:7px; margin:0; padding:0; }
+    .card .ckey{ grid-column:1; grid-row:auto; align-self:end; margin:6px 0 0; text-align:left; }
+    .card .ckeyNum{ position:static; grid-column:2; align-self:end; text-align:right; margin:6px 0 0; padding:0; }
     .card .crar{ left:14px; transform:none; }
     #rerollRow{ margin-top:11px; gap:7px; }
     #luHint{ font-size:11px; line-height:1.35; letter-spacing:.2px; }
@@ -638,9 +990,9 @@
   body.touch-mode #abilityWrap{ display:none; }
   body.touch-mode #fullscreenBtn{ display:none; }
   @media (prefers-reduced-motion: reduce){
-    .title{ animation:none; }
+    .flicker, .bgFloor i, .pdArt::before{ animation:none; }
     .card.rar-evo, .card .cpips i.gain{ animation:none; }
-    .card, .btn, .iconBtn, .classCard{ transition:none; }
+    .card, .btn, .iconBtn, .classCard, .diffBtn, .btn::after{ transition:none; }
     #vignette.on{ animation:none; opacity:.55; }
     #scan{ display:none; }
   }
@@ -704,53 +1056,68 @@
 
   <!-- START SCREEN -->
   <div id="startScreen" class="overlay" aria-label="Start a Neon Surge run">
-    <div class="title">NEON SURGE</div>
-    <div class="subtitle">◈ OPEN-WORLD SURVIVAL ◈</div>
-    <div class="panel">
-      <div class="introCopy" style="font-size:13px;color:#cfe3f2;line-height:1.55;">
-        Your cannon auto-fires at a highlighted threat. <b style="color:var(--cyan)">MOVE</b> to steer its priority,
-        <b style="color:var(--yellow)">DASH</b> through attacks to trigger SURGE, and turn damage dealt into a
-        screen-clearing <b style="color:var(--purple)">OVERLOAD</b>. Hunt caches, capture Nodes, and evolve a focused build.
+    <div class="menuBg" aria-hidden="true"><div class="bgSun"></div><div class="bgFloor"><i></i></div><div class="bgHorizon"></div></div>
+    <div class="startLayout">
+      <header class="brand">
+        <div class="subtitle">◈ OPEN-WORLD SURVIVAL</div>
+        <h1 class="title brandTitle flicker"><span>NEON</span><span class="b2">SURGE</span></h1>
+      </header>
+
+      <section class="briefing introCopy" aria-label="How to play">
+        <div class="verb" style="--vc:var(--cyan)"><b>MOVE</b><span>Your cannon auto-fires at a highlighted threat. Steering changes its priority.</span></div>
+        <div class="verb" style="--vc:var(--yellow)"><b>DASH</b><span>Cut through attacks to trigger SURGE.</span></div>
+        <div class="verb" style="--vc:var(--purple)"><b>OVERLOAD</b><span>Damage dealt charges a screen-clearing blast.</span></div>
+        <div class="objective">
+          <span class="obLabel">OBJECTIVE</span>
+          Survive to <b>12:00</b>, then destroy <b>THE ARCHITECT</b> to purge the grid. Hunt caches, capture Nodes, and evolve a focused build.
+          <span id="winLine"></span>
+        </div>
+      </section>
+
+      <section class="panel setup" aria-label="Run setup">
+        <div class="panelHead"><i>01</i>THREAT PROFILE</div>
+        <div class="diffRow" id="diffRow"></div>
+        <div class="diffBlurb" id="diffBlurb"></div>
+        <div class="setupGap"></div>
+        <div class="panelHead"><i>02</i>SELECT PILOT</div>
+        <div class="classGrid" id="classGrid"></div>
+        <div class="pilotDetail" id="pilotDetail" aria-live="polite"></div>
+      </section>
+
+      <div class="deploy">
+        <button class="btn" id="startBtn">▶ START RUN<small id="deployInfo"></small></button>
       </div>
-      <div style="font-size:11px;letter-spacing:1px;line-height:1.55;color:#9fb3c8;margin-top:10px;
-                  border-top:1px solid rgba(249,232,56,0.2);padding-top:9px;">
-        <b style="color:var(--yellow)">OBJECTIVE</b> — survive to <b style="color:var(--yellow)">12:00</b>,
-        then destroy <b style="color:var(--yellow)">THE ARCHITECT</b> to purge the grid.
-        <span id="winLine"></span>
-      </div>
-      <div class="subtitle" style="margin:16px 0 8px;font-size:11px;">THREAT PROFILE</div>
-      <div class="diffRow" id="diffRow"></div>
-      <div class="diffBlurb" id="diffBlurb"></div>
-      <div class="subtitle" style="margin:16px 0 8px;font-size:11px;">SELECT PILOT</div>
-      <div class="classGrid" id="classGrid"></div>
-      <div class="controls desktopControls">
-        <div><b>WASD</b>/<b>ARROWS</b> move &amp; aim</div>
-        <div><b>SPACE</b> dash</div>
-        <div><b>E</b> overload</div>
-        <div><b>P</b> pause</div>
-        <div><b>I</b> loadout</div>
-        <div><b>F</b> fullscreen</div>
-      </div>
-      <div class="touchControls"><span><b>DRAG</b> anywhere left to move</span><span><b>⇢</b> dash</span><span><b>◉</b> overload</span></div>
-      <div class="bestscore" id="bestScoreLine">BEST — TIME 00:00 &nbsp;·&nbsp; SCORE 0</div>
-      <button class="btn" id="startBtn">▶ START RUN</button>
-      <button class="btn secondary small" id="achBtn" style="margin-top:12px;">★ ACHIEVEMENTS <span id="achBtnCount">0/0</span></button>
+
+      <section class="meta">
+        <div class="bestscore" id="bestScoreLine">BEST — TIME 00:00 &nbsp;·&nbsp; SCORE 0</div>
+        <button class="btn secondary small" id="achBtn">★ ACHIEVEMENTS <span id="achBtnCount">0/0</span></button>
+        <div class="touchControls"><span><b>DRAG</b> anywhere left to move</span><span><b>⇢</b> dash</span><span><b>◉</b> overload</span></div>
+      </section>
+    </div>
+    <div class="controls keyStrip desktopControls">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &amp; aim</div>
+      <div><kbd>SPACE</kbd> dash</div>
+      <div><kbd>E</kbd> overload</div>
+      <div><kbd>P</kbd> pause</div>
+      <div><kbd>I</kbd> loadout</div>
+      <div><kbd>F</kbd> fullscreen</div>
     </div>
   </div>
 
   <!-- ACHIEVEMENTS SCREEN -->
   <div id="achScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Achievements">
-    <div class="subtitle" style="margin-bottom:4px;">SERVICE RECORD</div>
-    <div class="title" style="font-size:clamp(22px,5vw,40px);">ACHIEVEMENTS</div>
+    <div class="subtitle">SERVICE RECORD</div>
+    <div class="title">ACHIEVEMENTS</div>
     <div class="bestscore" id="achSummary">0 / 0 EARNED</div>
-    <div class="panel statPanel" id="achList" role="list"></div>
+    <div class="achMeter" aria-hidden="true"><i id="achMeterFill"></i></div>
+    <div class="panel sheet"><div class="statPanel" id="achList" role="list"></div></div>
     <button class="btn" id="closeAchBtn">CLOSE</button>
   </div>
 
   <!-- LEVEL UP SCREEN -->
   <div id="levelupScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Choose an upgrade">
-    <div class="subtitle" style="margin-bottom:4px;" id="luHeader">LEVEL UP</div>
-    <div class="title" style="font-size:clamp(22px,5vw,40px);">CHOOSE AN UPGRADE</div>
+    <div class="subtitle" id="luHeader">LEVEL UP</div>
+    <div class="title">CHOOSE AN UPGRADE</div>
     <div class="cards" id="cardsWrap"></div>
     <div id="rerollRow">
       <button class="btn secondary small" id="rerollBtn">⟳ REROLL (<span id="rerollCount">0</span>) <span class="kbd">R</span></button>
@@ -763,59 +1130,74 @@
 
   <!-- PAUSE SCREEN -->
   <div id="pauseScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Game paused">
-    <div class="title" style="font-size:clamp(28px,6vw,50px);">PAUSED</div>
-    <div class="panel" style="max-width:420px;">
-      <div class="controls desktopControls" style="display:flex;">
-        <div><b>WASD</b> move</div><div><b>SPACE</b> dash</div><div><b>E</b> overload</div><div><b>I</b> loadout</div><div><b>M</b> mute</div>
+    <div class="pauseWrap">
+      <div class="subtitle">SIMULATION HALTED</div>
+      <div class="title">PAUSED</div>
+      <div id="pauseMeta"></div>
+      <div class="readout" id="pauseReadout">
+        <div>TIME<b id="pzTime">00:00</b></div>
+        <div>SCORE<b class="gold" id="pzScore">0</b></div>
+        <div>KILLS<b id="pzKills">0</b></div>
+        <div>LEVEL<b id="pzLevel">1</b></div>
+      </div>
+      <div class="menuList">
+        <button class="btn" id="resumeBtn">▶ RESUME</button>
+        <button class="btn secondary" id="loadoutFromPauseBtn">▤ VIEW LOADOUT</button>
+        <button class="btn secondary" id="retryFromPauseBtn">⟲ RESTART RUN</button>
+        <button class="btn secondary" id="restartFromPauseBtn">◀ ABANDON RUN</button>
+      </div>
+      <div class="controls desktopControls">
+        <div><kbd>P</kbd> resume</div><div><kbd>I</kbd> loadout</div><div><kbd>M</kbd> mute</div><div><kbd>F</kbd> fullscreen</div>
       </div>
       <div class="touchControls"><span>Use the left-side drag zone to move</span><span>Right pads activate abilities</span></div>
-      <button class="btn" id="resumeBtn">▶ RESUME</button>
-      <button class="btn secondary" id="loadoutFromPauseBtn">▤ VIEW LOADOUT</button>
-      <button class="btn secondary" id="retryFromPauseBtn">⟲ RESTART RUN</button>
-      <button class="btn secondary" id="restartFromPauseBtn">◀ ABANDON RUN</button>
     </div>
   </div>
 
   <!-- STATS / LOADOUT SCREEN -->
   <div id="statsScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Pilot loadout">
-    <div class="subtitle" style="margin-bottom:4px;">STATUS REPORT</div>
-    <div class="title" style="font-size:clamp(22px,5vw,40px);">PILOT LOADOUT</div>
-    <div class="panel statPanel" id="statsPanelContent"></div>
+    <div class="subtitle">STATUS REPORT</div>
+    <div class="title">PILOT LOADOUT</div>
+    <div class="panel sheet"><div class="statPanel" id="statsPanelContent"></div></div>
     <button class="btn" id="closeStatsBtn">CLOSE</button>
   </div>
 
   <!-- GAME OVER SCREEN -->
   <div id="gameoverScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Run results">
-    <div class="title" id="goTitle" style="color:#ff2ea6;font-size:clamp(26px,6vw,54px);">SYSTEM FAILURE</div>
-    <div class="panel">
-      <div id="goDiff"></div>
-      <div id="newRecord" class="bestscore hidden" style="margin-bottom:8px;">★ NEW RECORD ★</div>
+    <div class="resultWrap">
+      <div class="subtitle">RUN REPORT</div>
+      <div class="title" id="goTitle">SYSTEM FAILURE</div>
       <div id="killedBy">KILLED BY <b>—</b></div>
-      <div style="font-size:10px;letter-spacing:3px;color:#9fb3c8;">FINAL SCORE</div>
-      <div class="scoreBig" id="finalScore">0</div>
-      <div class="goGrid">
-        <div class="goCell">SURVIVED <b id="finalTime">00:00</b></div>
-        <div class="goCell">KILLS <b id="finalKills">0</b></div>
-        <div class="goCell">LEVEL <b id="finalLevel">1</b></div>
-        <div class="goCell">BOSSES <b id="finalBosses">0</b></div>
-        <div class="goCell">BEST COMBO <b id="finalCombo">0</b></div>
-        <div class="goCell">NODES HELD <b id="finalNodes">0</b></div>
-        <div class="goCell">PERFECT DODGES <b id="finalDodges">0</b></div>
-        <div class="goCell">OVERLOADS <b id="finalOverloads">0</b></div>
-        <div class="goCell">THREAT REACHED <b id="finalThreat">1</b></div>
-        <div class="goCell">DAMAGE DEALT <b id="finalDamage">0</b></div>
+      <div class="panel resultPanel">
+        <div id="goDiff"></div>
+        <div class="scoreLabel">FINAL SCORE</div>
+        <div class="scoreBig" id="finalScore">0</div>
+        <div id="newRecord" class="bestscore hidden">★ NEW RECORD ★</div>
+        <div class="readout goGrid">
+          <div class="goCell">SURVIVED <b id="finalTime">00:00</b></div>
+          <div class="goCell">KILLS <b id="finalKills">0</b></div>
+          <div class="goCell">LEVEL <b id="finalLevel">1</b></div>
+          <div class="goCell">BOSSES <b id="finalBosses">0</b></div>
+          <div class="goCell">BEST COMBO <b id="finalCombo">0</b></div>
+          <div class="goCell">NODES HELD <b id="finalNodes">0</b></div>
+          <div class="goCell">PERFECT DODGES <b id="finalDodges">0</b></div>
+          <div class="goCell">OVERLOADS <b id="finalOverloads">0</b></div>
+          <div class="goCell">THREAT REACHED <b id="finalThreat">1</b></div>
+          <div class="goCell">DAMAGE DEALT <b id="finalDamage">0</b></div>
+        </div>
+        <div class="buildStrip" id="goBuildStrip"></div>
+        <div class="resultNotes">
+          <div id="unlockNote" class="notice green hidden"></div>
+          <div id="achNote" class="notice gold hidden"></div>
+          <div id="nextUnlock" class="notice"></div>
+        </div>
+        <div class="resultActions">
+          <button class="btn hidden" id="continueBtn">▶▶ CONTINUE — ENDLESS</button>
+          <button class="btn" id="restartBtn">⟲ TRY AGAIN</button>
+          <button class="btn secondary" id="menuBtn">◀ CHANGE PILOT</button>
+        </div>
       </div>
-      <div class="buildStrip" id="goBuildStrip"></div>
-      <div id="nextUnlock" class="bestscore" style="margin-top:10px;"></div>
-      <div id="unlockNote" class="bestscore hidden" style="margin-top:10px;"></div>
-      <div id="achNote" class="bestscore hidden" style="margin-top:10px;"></div>
-      <button class="btn hidden" id="continueBtn">▶▶ CONTINUE — ENDLESS</button>
-      <button class="btn" id="restartBtn">⟲ TRY AGAIN</button>
-      <button class="btn secondary" id="menuBtn">◀ CHANGE PILOT</button>
     </div>
   </div>
-
-  <footer class="hint">NEON SURGE — an open-world neon survival shooter</footer>
 </div>
 
 <script>
@@ -6737,6 +7119,13 @@ function togglePause(){
     resetPauseConfirm();
     state = 'paused';
     dashQueued = false; ultQueued = false;
+    const pm = document.getElementById('pauseMeta');
+    pm.textContent = DIFF.name + ' · ' + classById(player.classId).name + (endless ? ' · ENDLESS' : '');
+    pm.style.color = DIFF.color;
+    document.getElementById('pzTime').textContent  = fmtTime(elapsed);
+    document.getElementById('pzScore').textContent = fmtNum(score);
+    document.getElementById('pzKills').textContent = killCount;
+    document.getElementById('pzLevel').textContent = player.level;
     Audio_.duck(true);
     pauseScreen.classList.remove('hidden');
     coverGameSurface(true);
@@ -6928,7 +7317,7 @@ function armBanish(){
 }
 
 /* ---------- loadout ---------- */
-function statRow(k,v){ return '<div class="statRow"><span>' + k + '</span><b>' + v + '</b></div>'; }
+function statRow(k,v,wide){ return '<div class="statRow' + (wide ? ' wide' : '') + '"><span>' + k + '</span><b>' + v + '</b></div>'; }
 
 function buildStatsHTML(){
   const p = player;
@@ -6937,6 +7326,7 @@ function buildStatsHTML(){
   const wdps = weaponDPS(p);
   const core = [
     ['Pilot', cls.name],
+    ['Max HP', Math.round(p.maxHealth)],
     // total first: it is the number that answers "is my build working", and the
     // gun-only figure was quietly telling half the builds in the game that it was not
     ['Estimated total DPS', fmtNum(dps) + (playerDmgMult() > 1.01 ? '  (' + fmtNum(dps*playerDmgMult()) + ' now)' : '')],
@@ -6948,7 +7338,6 @@ function buildStatsHTML(){
     ['Crit', Math.round(p.critChance*100) + '% @ ' + p.critMult.toFixed(2) + 'x'],
     ['Projectile Speed', Math.round(p.projectileSpeed)],
     ['Move Speed', Math.round(p.speed)],
-    ['Max HP', Math.round(p.maxHealth)],
     ['Damage Resist', Math.round(p.armor*100) + '%'],
     ['HP Regen', (p.regen*100).toFixed(2) + '% max HP/s'],
     ['Lifesteal', (p.lifesteal*100).toFixed(2) + '% max HP/kill'],
@@ -6956,14 +7345,14 @@ function buildStatsHTML(){
     ['XP Gain', Math.round(p.xpMult*100) + '%'],
     ['Dash', p.dash.maxCharges + ' charge(s), ' + p.dash.cd.toFixed(2) + 's cooldown'
              + (p.dash.dmg ? ', ' + Math.round(p.dash.dmg) + ' contact dmg' : '')
-             + (p.dash.trailBlast ? ', detonating wake' : '')],
+             + (p.dash.trailBlast ? ', detonating wake' : ''), true],
     ['Surge', '+' + Math.round((p.surgeBonus||0.35)*100) + '% for ' + (3.2*(p.surgeDur||1)).toFixed(1) + 's'
-              + (p.surgeT > 0 ? '  · ACTIVE (' + p.surgeT.toFixed(1) + 's)' : '  · dash through fire to trigger')],
+              + (p.surgeT > 0 ? '  · ACTIVE (' + p.surgeT.toFixed(1) + 's)' : '  · dash through fire to trigger'), true],
     ['Overload', Math.round(p.ult.charge) + '% charged, ' + Math.round(p.ult.rate*100) + '% rate'
-                 + (p.overloadT > 0 ? '  · ACTIVE' : (p.ult.charge >= p.ult.max ? '  · READY [E]' : ''))],
+                 + (p.overloadT > 0 ? '  · ACTIVE' : (p.ult.charge >= p.ult.max ? '  · READY [E]' : '')), true],
   ];
   let html = '<div class="statSection">CORE SYSTEMS</div><div class="statGrid">'
-    + core.map(r => statRow(r[0], r[1])).join('') + '</div>';
+    + core.map(r => statRow(r[0], r[1], r[2])).join('') + '</div>';
 
   const specials = [];
   if (p.orbit)     specials.push(['🌀 Orbiting Blades', p.orbit.count + ' blade(s), ' + p.orbit.dmg.toFixed(1) + ' dmg']);
@@ -6982,7 +7371,7 @@ function buildStatsHTML(){
   if (p.railgun)   specials.push(['🌠 Railgun Array', 'Infinite pierce']);
   if (p.secondWindOwned) specials.push(['💾 Emergency Reboot', p.secondWind ? 'Armed' : 'Consumed — re-arms if picked again']);
 
-  html += '<div class="statSection">SPECIAL SYSTEMS</div><div class="statGrid">'
+  html += '<div class="statSection">SPECIAL SYSTEMS</div><div class="statGrid single">'
     + (specials.length ? specials.map(r => statRow(r[0], r[1])).join('') : statRow('None yet','Find upgrades to unlock systems'))
     + '</div>';
 
@@ -7082,13 +7471,17 @@ function buildAchievementsHTML(){
     for (const a of ACHIEVEMENTS){
       if (a.theme !== theme) continue;
       const got = !!achState.earned[a.id];
+      const prog = a.goal ? Math.min(a.progress(), a.goal) : 0;
       const tag = got ? 'EARNED'
-        : a.goal ? fmtNum(Math.min(a.progress(), a.goal)) + '/' + fmtNum(a.goal) : 'LOCKED';
+        : a.goal ? fmtNum(prog) + '/' + fmtNum(a.goal) : 'LOCKED';
+      const bar = (!got && a.goal)
+        ? '<div class="achBar" aria-hidden="true"><i style="width:' + Math.round(prog / a.goal * 100) + '%"></i></div>'
+        : '';
       html += '<div class="evoRow achRow' + (got ? ' earned' : '') + '" role="listitem" tabindex="0" data-ach-id="' + a.id + '"'
         + ' aria-label="' + a.name + ': ' + a.desc + '. ' + tag + '">'
         + '<div class="eIcon" aria-hidden="true">' + (got ? a.icon : '◌') + '</div>'
         + '<div class="eBody"><div class="eName">' + a.name + '</div>'
-        + '<div class="eReq">' + a.desc + '</div></div>'
+        + '<div class="eReq">' + a.desc + '</div>' + bar + '</div>'
         + '<div class="eTag">' + tag + '</div></div>';
     }
     html += '</div>';
@@ -7100,6 +7493,8 @@ function openAchievements(){
   state = 'achievements';
   achList.innerHTML = buildAchievementsHTML();
   document.getElementById('achSummary').textContent = achSummaryText() + ' EARNED';
+  document.getElementById('achMeterFill').style.width =
+    Math.round(earnedAchievementIds().length / Math.max(1, ACHIEVEMENTS.length) * 100) + '%';
   Audio_.click();
   startScreen.classList.add('hidden');
   achScreen.classList.remove('hidden');
@@ -7222,6 +7617,42 @@ function gameOver(won){
 }
 
 /* ---------- class select ---------- */
+function refreshDeployInfo(){
+  const el = document.getElementById('deployInfo');
+  if (el) el.textContent = classById(selectedClass).name + ' · ' + DIFF.name;
+}
+
+function renderPilotDetail(c){
+  const detail = document.getElementById('pilotDetail');
+  if (!detail || !c) return;
+  const unlocked = isUnlocked(c);
+  detail.classList.toggle('locked', !unlocked);
+  detail.style.setProperty('--pc', unlocked ? c.color : '#5b7185');
+  const s = c.stats;
+  const hullPct = clamp(Math.round(s.maxHealth / 165 * 100), 18, 100);
+  const rawDps = s.damage * s.fireRate * s.projectileCount * volleyMult(s.projectileCount)
+    * (1 + s.critChance * (s.critMult - 1)) * (1 + (s.pierce || 0) * 0.22);
+  const firePct = clamp(Math.round(rawDps / 54 * 100), 22, 100);
+  const spdPct = clamp(Math.round((s.speed - 140) / 130 * 100), 20, 100);
+  let dashPips = '';
+  for (let k = 0; k < 4; k++) dashPips += '<i' + (k < s.dashCharges ? ' class="on"' : '') + '></i>';
+  detail.innerHTML =
+    '<div class="pdArt" aria-hidden="true"><div class="pdIcon">' + c.icon + '</div></div>' +
+    '<div class="pdBody">' +
+      '<div class="pdHead">' +
+        '<div class="pdName">' + (unlocked ? c.name : '???') + '</div>' +
+        '<div class="pdRole">' + (unlocked ? c.role : 'LOCKED') + '</div>' +
+      '</div>' +
+      '<div class="pdPerk">' + (unlocked ? c.perk : '🔒 ' + c.unlock.how) + '</div>' +
+      '<div class="pdStats">' +
+        '<div class="pdStat"><span>HULL</span><div class="pdBar"><i style="width:' + hullPct + '%"></i></div></div>' +
+        '<div class="pdStat"><span>FIREPOWER</span><div class="pdBar"><i style="width:' + firePct + '%"></i></div></div>' +
+        '<div class="pdStat"><span>SPEED</span><div class="pdBar"><i style="width:' + spdPct + '%"></i></div></div>' +
+        '<div class="pdStat"><span>DASH</span><div class="pdDash">' + dashPips + '</div></div>' +
+      '</div>' +
+    '</div>';
+}
+
 function buildClassGrid(){
   classGrid.innerHTML = '';
   // never leave the player stranded on a class they have not unlocked
@@ -7231,16 +7662,18 @@ function buildClassGrid(){
     const div = document.createElement('div');
     div.className = 'classCard' + (c.id === selectedClass ? ' sel' : '') + (unlocked ? '' : ' locked');
     div.dataset.classId = c.id;
+    div.style.setProperty('--pc', c.color);
     div.tabIndex = unlocked ? 0 : -1;
     div.setAttribute('role','button');
     div.setAttribute('aria-pressed', c.id === selectedClass ? 'true' : 'false');
+    div.setAttribute('aria-label', unlocked ? (c.name + ' — ' + c.role + '. ' + c.perk) : ('Locked pilot. ' + c.unlock.how));
     if (!unlocked) div.setAttribute('aria-disabled','true');
     div.innerHTML =
-      '<div class="cIcon" style="color:' + c.color + ';text-shadow:0 0 14px ' + c.color + '">' + c.icon + '</div>' +
-      '<div class="cTitle">' + (unlocked ? c.name : '???') + '</div>' +
-      '<div class="cRole" style="color:' + c.color + '">' + (unlocked ? c.role : 'LOCKED') + '</div>' +
-      '<div class="cPerk">' + (unlocked ? c.perk : '') + '</div>' +
-      (unlocked ? '' : '<div class="cLock">🔒 ' + c.unlock.how + '</div>');
+      (unlocked ? '' : '<span class="cLockGlyph" aria-hidden="true">🔒</span>') +
+      '<div class="cIcon" aria-hidden="true">' + c.icon + '</div>' +
+      '<div class="cTitle">' + (unlocked ? c.name : '???') + '</div>';
+    div.addEventListener('mouseenter', () => renderPilotDetail(c));
+    div.addEventListener('focus', () => renderPilotDetail(c));
     if (unlocked){
       const choose = () => {
         selectedClass = c.id;
@@ -7252,9 +7685,14 @@ function buildClassGrid(){
       };
       div.addEventListener('click', choose);
       div.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choose(); } });
+    } else {
+      // let players tap a locked pilot to inspect its unlock condition without selecting it
+      div.addEventListener('click', () => renderPilotDetail(c));
     }
     classGrid.appendChild(div);
   });
+  renderPilotDetail(classById(selectedClass));
+  refreshDeployInfo();
 }
 
 function refreshBestLine(){
@@ -7265,14 +7703,14 @@ function refreshBestLine(){
   const won = Store.get(WIN_KEY + '_' + DIFF.id, '0') === '1';
   const wl = document.getElementById('winLine');
   wl.innerHTML = won
-    ? '<b style="color:var(--green)">✔ PURGED ON ' + DIFF.name + '</b>'
+    ? '<br><b style="color:var(--green)">✔ PURGED ON ' + DIFF.name + '</b>'
     : '';
 }
 
 function buildDiffRow(){
   const row = document.getElementById('diffRow');
   row.innerHTML = '';
-  DIFFICULTIES.forEach(d => {
+  DIFFICULTIES.forEach((d, idx) => {
     const el = document.createElement('div');
     el.className = 'diffBtn' + (d.id === DIFF.id ? ' sel' : '');
     el.dataset.diffId = d.id;
@@ -7280,9 +7718,11 @@ function buildDiffRow(){
     el.setAttribute('role','button');
     el.setAttribute('aria-pressed', d.id === DIFF.id ? 'true' : 'false');
     el.style.color = d.color;
-    el.style.borderColor = d.id === DIFF.id ? d.color : 'rgba(255,255,255,0.15)';
+    let pips = '';
+    for (let k = 0; k < 3; k++) pips += '<i' + (k <= idx ? ' class="on"' : '') + '></i>';
     el.innerHTML = '<div class="dName">' + d.name + '</div>'
-                 + '<div class="dMult">' + Math.round(d.score*100) + '% SCORE</div>';
+                 + '<div class="dMult">' + Math.round(d.score*100) + '% SCORE</div>'
+                 + '<div class="dPips" aria-hidden="true">' + pips + '</div>';
     const choose = () => {
       selectedDifficulty = d.id;
       DIFF = d;
@@ -7298,9 +7738,11 @@ function buildDiffRow(){
     row.appendChild(el);
   });
   document.getElementById('diffBlurb').textContent = DIFF.blurb;
+  refreshDeployInfo();
 }
 
 /* ---------- wiring ---------- */
+classGrid.addEventListener('mouseleave', () => renderPilotDetail(classById(selectedClass)));
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', startGame);
 document.getElementById('continueBtn').addEventListener('click', continueRun);
