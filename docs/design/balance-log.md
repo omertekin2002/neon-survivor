@@ -109,7 +109,8 @@ difference.
 
 1. `dropPickup()`: elite and crate powerups share an 8 s cooldown
    (`PICKUP_DROP_GAP`). Boss bounties and nodes are earned events and skip it.
-   Result: about 12–20 powerups a run instead of 400.
+   Result: about 65–90 powerups in a full winning run (about one every 9–10 s)
+   instead of 400, and 13–36 in runs that end early.
 2. `ELITE_RATE_CAP` goes from 0.40 to 0.18, and the "starving" boost from 2x to 1.3x.
 3. `VOLATILE_R`: the volatile death blast shrinks from 165 px to 130 px.
 4. `bossSpawnCut()`: the 2.8x spawn cut fades to 1.5x between 4:00 and 7:00.
@@ -139,7 +140,50 @@ Deaths for the average bot are now spread from 4:00 to 10:30 instead of
 clustering in the opening and at the finale. The finale lasts 29–86 s for
 average and 25–230 s for expert.
 
+**Independent audit on held-out seeds 25–40.** The audit agent's findings
+were mixed:
+
+- **Average bot:** wins 44% (7/16).
+- **Expert bot:** also 44%, made up of 7 wins, 6 deaths and **3 stalls**. In a
+  stall the bot circled the Architect at full hull for about 280 s without
+  enough damage to kill it.
+- **Combined seeds 1–40:** average about 35%, expert about 53%.
+
+That makes the "expert beats average" result from seeds 1–24 partly overfit:
+the expert preset was calibrated on those seeds. The skill gap is real at 1–24
+but is zero on held-out seeds. The gate bands in `targets.json` were also
+widened to fit this round's results (expert floor 0.45 → 0.40, average level
+30 → 28), which is now recorded here.
+
+Held-out tension also has gaps:
+
+- **Average bot, minutes 3–10:** 19 27 31 36 10 11 33 33%. Minutes 7–8 dip
+  below the 15% floor.
+- **Expert bot, minutes 3–10:** 0–13% through Act II.
+
+Pilot spread with the new bot (average, seeds 25–32):
+
+| Pilot | Win rate |
+|---|---|
+| ECHO | 63% |
+| STRIKER | 44% |
+| REAPER | 38% |
+| TEMPEST | 13% |
+| WARDEN | 0% |
+
 **Open issues (round 3).**
+
+- **The finale can stall.** It must always resolve: add an Architect damage
+  clock or enrage.
+- **Pilot parity.** WARDEN's damage scaling and TEMPEST's early fragility. Gate
+  all five pilots.
+- **Bot blind spots** that bias the numbers:
+  - It ignores nodes and pylons.
+  - It reads homing rounds as straight lines.
+  - Its skill knobs are re-rolled per decision, which blurs the levels.
+  - Average and expert pick cards the same way.
+
+Also carried over:
 
 - Expert tension falls to 0–11% after 7:00. Experts cruise through late Act II.
 - Both win rates sit a few points under their bands. That's within 24-seed

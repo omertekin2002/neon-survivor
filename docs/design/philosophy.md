@@ -31,7 +31,8 @@ a choice. So the fix isn't more content. The game needs its brakes back.
 2. **Pressure is constant, deaths are earned.** After the opening there should be
    no minute where a competent player is out of danger. Losing should come from
    a run of mistakes you can see coming, never from one hit. A single hit costs
-   at most 40% of max hull (`HIT_CAP`).
+   at most 40% of a reference hull that grows with the clock (`HIT_CAP`,
+   `refHull`), so hull bought above it still buys extra hits.
 3. **Power and threat climb together.** Your build should feel stronger every
    minute, and the field should keep up. Feeling powerful should come from what
    your build does, not from escaping the difficulty curve. The ratio of your
