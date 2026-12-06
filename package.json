@@ -2,7 +2,9 @@
   "name": "neon-survivor",
   "private": true,
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "sim": "node tools/sim/run.mjs",
+    "sim:check": "node tools/sim/check.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1"

@@ -4651,6 +4651,16 @@ function updatePlayer(dt){
     mvx = _mv.x; mvy = _mv.y;
     if (mvx === 0 && mvy === 0 && padActive){ mvx = _gp.x; mvy = _gp.y; }
   }
+  // Automated playtests (tools/sim) drive the pilot through this; null in live play.
+  if (botInput){
+    const b = botInput(dt);
+    if (b){
+      const m = Math.hypot(b.x||0, b.y||0);
+      mvx = m > 1 ? b.x/m : (b.x||0); mvy = m > 1 ? b.y/m : (b.y||0);
+      if (b.dash) dashQueued = true;
+      if (b.ult) ultQueued = true;
+    }
+  }
   player.mvx = mvx; player.mvy = mvy;
 
   if (dashQueued){ dashQueued = false; tryDash(); }
@@ -5698,6 +5708,7 @@ const cadenceSeed = [];
 const FIXED_DT = 1/60, MAX_CATCHUP_STEPS = 15;
 let simAccumulator = 0, manualAccumulator = 0;
 let manualClock = !!window.__vt_pending;
+let botInput = null;   // test client only: (dt) => {x, y, dash, ult}
 let lastWorkCost = 0.006;
 let idleState = '', idleHadFX = false;
 
@@ -7877,6 +7888,36 @@ if (manualClock){
     levelUp:() => { pendingLevelUps++; levelUpReason='TEST LEVEL'; showLevelUpCard(); },
     clearThreats:purgeActiveThreats,
     snapshot:renderGameToText,
+    /* Playtest harness (tools/sim). `play` starts a run with a given pilot and
+       threat profile, `setBot` installs a per-tick input function, `world` hands
+       the bot live references, `pick`/`skip` resolve a level-up without the
+       anti-misclick lock, and `gain` scores an offer the way the card preview does. */
+    play:(classId, diffId) => {
+      selectedClass = classById(classId).id;
+      DIFF = diffById(diffId); selectedDifficulty = DIFF.id;
+      startGame();
+      return { pilot:player.classId, difficulty:DIFF.id };
+    },
+    setBot:fn => { botInput = typeof fn === 'function' ? fn : null; },
+    world:() => ({ state, elapsed, spawnClock, threatLevel, killCount, bossKills, bossAlive,
+                   boss:bossRef && !bossRef.dead ? bossRef : null, finalSpawned, wonRun, endless,
+                   deathCause, damageDealt, pendingLevelUps, player, enemies, hazards, pylons, pickups,
+                   crates, node, ebullets:EBULLETS.items, gems:GEMS.items, maxEnemies:MAX_ENEMIES,
+                   pressure:pressureSmooth, worldW:WORLD_W, worldH:WORLD_H }),
+    pick:idx => { cardsWrap._locked = false; pickCard(idx); return state; },
+    skip:() => { cardsWrap._locked = false; skipLevelUp(); return state; },
+    reroll:() => { doReroll(); return state; },
+    picks:() => (cardsWrap._picks || []).map(o => ({ id:o.u.id, evo:!!o.u.evo, stacks:o.stacks, rarity:o.rarity.key })),
+    gain:idx => {
+      const o = (cardsWrap._picks || [])[idx];
+      if (!o) return null;
+      const c = previewPlayer();
+      o.u.apply(c, o.stacks);
+      const d0 = estimatedDPS(player), e0 = effectiveHP(player);
+      return { dps:d0 > 0 ? estimatedDPS(c)/d0 - 1 : 0, ehp:e0 > 0 ? effectiveHP(c)/e0 - 1 : 0 };
+    },
+    estimate:() => ({ dps:estimatedDPS(player), ehp:effectiveHP(player) }),
+    continueRun:() => { continueRun(); return state; },
     // earned ids in registry order, the saved career totals, and this run's unlocks
     achievements:() => ({ earned:earnedAchievementIds(), totals:{ ...achState.totals },
                           wins:Object.keys(achState.wins), run:newAchievements.slice() }),
