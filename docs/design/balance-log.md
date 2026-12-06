@@ -25,13 +25,29 @@ after spawning.
 5. Architect hull index 4.25 → 3.2, so the finale is a climax and not a slog
    under the new hull curve.
 
-**Results** (VETERAN, STRIKER, seeds 1–12, `--max 1000`):
+**Results** (VETERAN, STRIKER, `--max 1000`; before = seeds 1–12, after = seeds 1–24):
 
 | Bot | Win before | Win after | Level at end, before → after | Evolutions, before → after | Finale fight, before → after |
 |---|---|---|---|---|---|
-| novice | 67% | 0% | 91 → 29 | 6.2 → 1.3 | 2 s → n/a |
-| average | 92% | 33% | 117 → 40 | 8.2 → 3.2 | 2 s → 35–77 s |
-| expert | 83% | 75% | 108 → 47 | 7.6 → 3.8 | 2 s → 43–187 s (median 76) |
+| novice | 67% | 0% (seeds 1–12) | 91 → 29 | 6.2 → 1.3 | 2 s → n/a |
+| average | 92% | 38% | 117 → 40 | 8.2 → 3.1 | 2 s → 35–88 s |
+| expert | 83% | 63% | 108 → 44 | 7.6 → 3.5 | 2 s → 18–187 s (median 76) |
+
+**Independent audit on held-out seeds 25–40** (not used for tuning): average
+94% → 38%, expert 100% → 63%, zero one-shot deaths, finale 27–172 s. The win
+rates hold. Findings carried into round 2:
+
+- Tension in minutes 3–9 is 7–13% for the average bot. That's below the 15–60%
+  band, so the Act II lull is still there.
+- Spawning slows 2.8x during every boss fight, which quietly cancels the
+  density ramp. Bosses are alive 20–47% of Act II.
+- The Architect causes about 40% of average-bot deaths. The run reads as an
+  easy middle followed by a wall.
+- Under `HIT_CAP`, late big hits are all at the cap, so extra max hull no longer
+  buys an extra hit, but the card preview still sells it as effective hull.
+- Bot gaps that make the game look harder than it is: it doesn't use pylons as
+  cover, doesn't capture nodes, reads homing rounds as straight lines, and the
+  novice picks cards at random.
 
 Tension (share of live runs under 35% hull, per minute, average bot):
 

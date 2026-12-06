@@ -3211,9 +3211,9 @@ const ELITE_MODS = [
    build could never have out-scaled, rather than on a mistake you could name. */
 /* The second half of the runaway: from 1:30 to 5:30 a build's damage grows about
    15x while this curve grew about 3x, so the time it takes to kill a body fell off
-   a cliff and the field emptied itself on arrival. `HP_LATE` is a smooth step that
-   quadruples hulls across exactly that window, holding the ratio of player damage
-   to enemy hull roughly level from the third minute on (tools/sim, round 1). The
+   a cliff and the field emptied itself on arrival. `HP_LATE` is a smooth step from
+   2:00 to 10:00 that multiplies hulls by up to 5x, holding the ratio of player
+   damage to enemy hull roughly level from the third minute on (tools/sim, round 1). The
    opening is untouched. Fewer kills also means less XP, so the two curves now pull
    against each other instead of feeding each other. */
 const HP_LATE = 4, HP_LATE_FROM = 120, HP_LATE_TO = 600;
@@ -4612,11 +4612,8 @@ function grantXP(amount){
   while (player.xp >= player.xpToNext && guard++ < 50){
     player.xp -= player.xpToNext;
     player.level++;
-    /* Past the point where every capped line is finished, levels arrived every
-       six or seven seconds — a card screen interrupting the fight ten times a
-       minute to hand out a fraction of a percent. The curve is untouched up to
-       45 (early pacing was good) and steepens after, so late level-ups stay
-       occasional and stay worth stopping for. */
+    // see xpRequired(): the curve steepens after level 10 so late level-ups stay
+    // occasional and every card is a real decision
     player.xpToNext = xpRequired(player.level);
     pendingLevelUps++;
     levelUpReason = 'LEVEL UP';
