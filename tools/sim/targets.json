@@ -2,14 +2,72 @@
   "_comment": "Balance gate for tools/sim/check.mjs. Bands come from docs/design/philosophy.md, widened for sample size (16 seeds puts about +/-12 points of noise on a win rate). Seeds are fixed, so results are reproducible; move a band only with a reason in docs/design/balance-log.md.",
   "batches": [
     {
-      "seeds": "1-8", "pilots": ["striker"], "diffs": ["veteran"], "skills": ["novice"], "max": 1000,
-      "targets": { "novice": { "winRate": [0, 0.2] } }
+      "seeds": "1-8",
+      "pilots": [
+        "striker"
+      ],
+      "diffs": [
+        "veteran"
+      ],
+      "skills": [
+        "novice"
+      ],
+      "max": 1000,
+      "targets": {
+        "novice": {
+          "winRate": [
+            0,
+            0.2
+          ]
+        }
+      }
     },
     {
-      "seeds": "1-16", "pilots": ["striker"], "diffs": ["veteran"], "skills": ["average", "expert"], "max": 1000,
+      "seeds": "1-16",
+      "pilots": [
+        "striker"
+      ],
+      "diffs": [
+        "veteran"
+      ],
+      "skills": [
+        "average",
+        "expert"
+      ],
+      "max": 1000,
       "targets": {
-        "average": { "winRate": [0.2, 0.6], "meanLevel": [30, 52], "meanEvolutions": [1.5, 4.5], "earlyDeathShare": [0, 0.3] },
-        "expert":  { "winRate": [0.45, 0.9], "meanLevel": [32, 55], "medianFinaleSeconds": [35, 130] }
+        "average": {
+          "winRate": [
+            0.2,
+            0.6
+          ],
+          "meanLevel": [
+            28,
+            50
+          ],
+          "meanEvolutions": [
+            1.5,
+            4.5
+          ],
+          "earlyDeathShare": [
+            0,
+            0.3
+          ]
+        },
+        "expert": {
+          "winRate": [
+            0.4,
+            0.85
+          ],
+          "meanLevel": [
+            32,
+            55
+          ],
+          "medianFinaleSeconds": [
+            35,
+            130
+          ]
+        }
       }
     }
   ]

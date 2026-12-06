@@ -2526,7 +2526,7 @@ function newPlayer(cls){
     x: WORLD_W/2, y: WORLD_H/2, radius: 14,
     mvx: 0, mvy: 0,
     speed: s.speed,
-    maxHealth: s.maxHealth, health: s.maxHealth,
+    maxHealth: s.maxHealth, health: s.maxHealth, baseHull: s.maxHealth,
     damage: s.damage, fireRate: s.fireRate, fireTimer: 0,
     projectileCount: s.projectileCount, projectileSpeed: s.projectileSpeed,
     pierce: s.pierce, spreadBase: 0.11, bulletSize: 4.5,
@@ -3199,6 +3199,7 @@ const MAX_ENEMIES = 200;
    read as roughly 11x effective HP — long enough that the correct play was to
    walk away. Leaner bodies with the same damage output make them a fight you
    choose to take. */
+const VOLATILE_R = 130;
 const ELITE_MODS = [
   { key:'swift',    name:'SWIFT',    color:'#f9e838', hp:1.9, speed:1.62, dmg:1.0 },
   { key:'armored',  name:'ARMORED',  color:'#8fb6d6', hp:2.5, speed:0.80, dmg:1.15, dr:0.26 },
@@ -3216,7 +3217,7 @@ const ELITE_MODS = [
    damage to enemy hull roughly level from the third minute on (tools/sim, round 1). The
    opening is untouched. Fewer kills also means less XP, so the two curves now pull
    against each other instead of feeding each other. */
-const HP_LATE = 4, HP_LATE_FROM = 120, HP_LATE_TO = 600;
+const HP_LATE = 2, HP_LATE_FROM = 200, HP_LATE_TO = 600;
 const smoothstep = (a, b, t) => { const x = clamp((t-a)/(b-a), 0, 1); return x*x*(3-2*x); };
 const hpScale  = t => (1 + t*0.016 + Math.pow(t/86, 1.85)) * (1 + HP_LATE*smoothstep(HP_LATE_FROM, HP_LATE_TO, t)) * DIFF.hp;
 /* Damage has to climb faster than it used to. The player's effective hull grows
@@ -3540,7 +3541,7 @@ function spawnBoss(forceKey){
   // Time already scales boss hulls steeply. A fixed finale index prevents a
   // player who killed routine bosses efficiently from being punished with a
   // dramatically larger Architect than a player who stalled them.
-  const indexScale = isFinal ? 3.2 : 1 + Math.min(idx,9)*0.42;
+  const indexScale = isFinal ? 2.6 : 1 + Math.min(idx,9)*0.42;
   const baseHp  = 340 * hpScale(elapsed)  * indexScale;
   const damageIndex = isFinal ? 4.25 : Math.min(idx,9);
   const baseDmg = 18  * dmgScale(elapsed) * (1 + damageIndex*0.1);
@@ -3653,6 +3654,14 @@ function pressure(){ return pressureSmooth; }
 const DENSITY_LATE = 0.8, DENSITY_FROM = 240, DENSITY_TO = 660;
 const lateDensity = t => 1 + DENSITY_LATE * smoothstep(DENSITY_FROM, DENSITY_TO, t);
 
+/* Bosses used to cut the trickle 2.8x for the whole fight, and from 4:00 a boss
+   is alive about a quarter of the time, which silently cancelled the density
+   ramp. Early bosses still get the quiet arena they are taught in; later ones
+   fight alongside the crowd. */
+const bossSpawnCut = t => 2.8 - 1.3 * smoothstep(240, 420, t);
+
+const ELITE_RATE_CAP = 0.18;
+
 function updateSpawning(dt){
   const bossFight = bossAlive && bossRef && !bossRef.dead;
 
@@ -3667,7 +3676,7 @@ function updateSpawning(dt){
   if (spawnTimer <= 0){
     // Apply the profile after the floor so density differences remain real late
     // in the run instead of all three profiles collapsing onto 0.26 seconds.
-    spawnTimer = (Math.max(0.24, (1.2 - spawnClock*0.0055) / pr) / DIFF.spawn / lateDensity(spawnClock)) * (bossFight ? 2.8 : 1);
+    spawnTimer = (Math.max(0.24, (1.2 - spawnClock*0.0055) / pr) / DIFF.spawn / lateDensity(spawnClock)) * (bossFight ? bossSpawnCut(spawnClock) : 1);
     const types = availableTypes(spawnClock);
     // gentler ramp than the old /85: the field used to saturate to the body cap
     // inside four minutes, after which the director had no headroom left to push
@@ -3692,8 +3701,12 @@ function updateSpawning(dt){
        is a death spiral (they are exactly what you already cannot clear) and it
        drowned the field in the powerup each one drops. Capped, an elite stays what
        the name says: a spike in the wave, not the wave. */
-    const eliteChance = Math.min(0.40,
-      clamp((spawnClock-45) * 0.0011, 0, 0.20) * pr * (crowded ? 2.2 : starving ? 2 : 1) * DIFF.spawn);
+    /* Round 2: with the field no longer emptying itself, `starving` was true almost
+       all run, so the rate sat at its 40% cap from about 3:00: four spawns in ten
+       were elites, and volatile elites became the top cause of death in simulated
+       runs (tools/sim). The rate now tops out at a quarter of a wave. */
+    const eliteChance = Math.min(ELITE_RATE_CAP,
+      clamp((spawnClock-45) * 0.0011, 0, 0.20) * pr * (crowded ? 2.2 : starving ? 1.3 : 1) * DIFF.spawn);
     for (let i=0;i<count;i++){
       const isElite = spawnClock > 45 && simRandom() < eliteChance;
       spawnEnemy(pick(types), isElite ? {elite:true} : undefined);
@@ -3782,6 +3795,21 @@ function choosePickupKind(){
   return 'frenzy';
 }
 
+/* POWERUPS ARE MOMENTS, NOT WALLPAPER. Elites and crates rolled a powerup with no
+   limit, and late in a run elites are a large share of every wave: simulated
+   runs collected about 400 powerups in twelve minutes, including ~90 ANNIHILATEs
+   and ~100 CRYO BURSTs, so something froze or wiped the screen every few seconds
+   and Act II never got dangerous (tools/sim, round 2). Random drops now share one
+   cooldown. Boss bounties and secured nodes are earned events and skip it. */
+const PICKUP_DROP_GAP = 8;
+let pickupGateT = 0;
+function dropPickup(x, y){
+  if (elapsed < pickupGateT) return false;
+  pickupGateT = elapsed + PICKUP_DROP_GAP;
+  spawnPickup(x, y);
+  return true;
+}
+
 function spawnPickup(x, y, kind){
   kind = kind || choosePickupKind();
   const s = freeSpot(clamp(x,30,WORLD_W-30), clamp(y,30,WORLD_H-30), 18, 8);
@@ -3815,8 +3843,7 @@ function openCrate(c){
     pendingLevelUps++;
     levelUpReason = 'SUPPLY CACHE';
     spawnText(c.x, c.y-22, 'CACHE: UPGRADE', '#f9e838', 15, 1.3);
-  } else if (r < 0.60){
-    spawnPickup(c.x + rand(-20,20), c.y + rand(-20,20));
+  } else if (r < 0.60 && dropPickup(c.x + rand(-20,20), c.y + rand(-20,20))){
     spawnText(c.x, c.y-22, 'CACHE: POWERUP', '#39ff88', 15, 1.3);
   } else if (r < 0.84){
     healPlayer(player.maxHealth * 0.22);
@@ -4423,14 +4450,16 @@ function killEnemy(e){
   }
   if (e.elite){
     if (e.eliteMod.key === 'volatile'){
-      triggerExplosion(e.x, e.y, e.dmg*2.2, 165, e, '#ff8a2e');
+      // 130px, down from 165: auto-aim picks the moment it dies, so the blast has to
+      // be one a player can step out of by keeping an orange elite at arm's length
+      triggerExplosion(e.x, e.y, e.dmg*2.2, VOLATILE_R, e, '#ff8a2e');
       burst(e.x, e.y, '#ff8a2e', 40, {minSpd:150,maxSpd:520,minLife:0.3,maxLife:0.7});
-      if (dist2(player.x,player.y,e.x,e.y) < 165*165) damagePlayer(e.dmg*1.5, false, e.x, e.y, foeLabel(e));
+      if (dist2(player.x,player.y,e.x,e.y) < VOLATILE_R*VOLATILE_R) damagePlayer(e.dmg*1.5, false, e.x, e.y, foeLabel(e));
     }
     // A guaranteed powerup per elite was fine when elites were rare. Once the
     // director learned to spawn them in bunches it carpeted the field in free
     // nukes and freezes, and a resource you trip over stops being a reward.
-    if (simRandom() < 0.45) spawnPickup(e.x, e.y);
+    if (simRandom() < 0.45) dropPickup(e.x, e.y);
     spawnGem(e.x + rand(-12,12), e.y + rand(-12,12), Math.round(e.xp*0.5));
     addScore(300);
     hitStop = Math.max(hitStop, 0.05);
@@ -4477,12 +4506,18 @@ let contactGrace = 0;
 /* NO ONE-SHOTS. Enemy damage scales with the clock, so by mid-run a volatile
    elite's death blast or a Void Reaper strike could exceed a full hull, and
    auto-aim decides when that elite dies, not you. Simulated runs were dying from
-   100% in a single frame (tools/sim, round 1). After armour, one hit now takes at
-   most HIT_CAP of max hull: big attacks still hurt badly, but losing takes a run
-   of mistakes you can see coming, not one. */
+   100% in a single frame (tools/sim, round 1). One hit now takes at most HIT_CAP
+   of your hull: big attacks still hurt badly, but losing takes a run of mistakes
+   you can see coming, not one.
+   The cap is measured against a REFERENCE hull, the pilot's starting hull grown
+   on the clock, never above your actual max hull. Measured against max hull
+   alone, every late big hit sat at the cap and buying hull stopped buying hits
+   (round 1 audit). Now hull above the reference is extra hits survived, and
+   armour applies after the cap, so both defensive lines keep their value. */
 const HIT_CAP = 0.4;
+const refHull = () => player.baseHull * (1 + elapsed/300);
 function mitigateHit(amount){
-  return Math.min(amount * (1 - player.armor), player.maxHealth * HIT_CAP);
+  return Math.min(amount, HIT_CAP * Math.min(player.maxHealth, refHull())) * (1 - player.armor);
 }
 function taintBossFights(){
   for (let i=0;i<enemies.length;i++) if (enemies[i].boss) enemies[i].cleanFight = false;
@@ -7069,7 +7104,7 @@ function resetGame(){
   liveGemCount = 0;
   elapsed = 0; spawnClock = 0; killCount = 0; score = 0;
   comboCount = 0; comboTimer = 0; bestCombo = 0; threatLevel = 1;
-  shakeMag = 0; shakeT = 0; shakeAng = 0; hitStop = 0; freezeT = 0; contactGrace = 0;
+  shakeMag = 0; shakeT = 0; shakeAng = 0; hitStop = 0; freezeT = 0; contactGrace = 0; pickupGateT = 0;
   dodgeCount = 0;
   bossSpawnedCount = 0; bossKills = 0; nextBossTime = 55; bossAlive = false; bossRef = null; bossCycle = {};
   nodesHeld = 0; node = null; nodeTimer = 26;

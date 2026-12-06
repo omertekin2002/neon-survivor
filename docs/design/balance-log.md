@@ -81,3 +81,74 @@ Reproduce:
 node tools/sim/run.mjs --ref df25867 --seeds 1-12 --skills novice,average,expert --max 1000
 node tools/sim/run.mjs --seeds 1-12 --skills novice,average,expert --max 1000
 ```
+
+## Round 2: kill the Act II lull
+
+**Problem.** The round 1 audit found tension of 7–13% in minutes 3–9. Digging in
+with new telemetry turned up the cause: bots collected **about 400 powerups a
+run**, including ~90 ANNIHILATEs and ~100 CRYO BURSTs. Something froze or wiped
+the screen every few seconds. Three things fed the flood:
+
+- Elites dropped a powerup 45% of the time.
+- The elite rate sat at its 40% cap from about 3:00, because the "starving
+  field" boost was almost always on.
+- Every boss fight cut spawns 2.8x, and a boss is alive about a quarter of Act II.
+
+**Bot rebuilt first.** The force-field bot played *worse* with a wider view:
+distant crowds pushed it into near ones. It's now a short-horizon planner. It
+tries 16 headings, projects every visible threat 0.15/0.35/0.6 s ahead, and
+takes the safest one. It dashes only when the landing spot is clearly better
+than walking, and it walks around corrosive ground. The expert preset was
+recalibrated so it beats average on 24 seeds.
+
+With the better bot, round 1's balance was still too easy: **83% wins for both
+average and expert, and zero tension from 4:00 to 12:00**. Skill made no
+difference.
+
+**Changes.**
+
+1. `dropPickup()`: elite and crate powerups share an 8 s cooldown
+   (`PICKUP_DROP_GAP`). Boss bounties and nodes are earned events and skip it.
+   Result: about 12–20 powerups a run instead of 400.
+2. `ELITE_RATE_CAP` goes from 0.40 to 0.18, and the "starving" boost from 2x to 1.3x.
+3. `VOLATILE_R`: the volatile death blast shrinks from 165 px to 130 px.
+4. `bossSpawnCut()`: the 2.8x spawn cut fades to 1.5x between 4:00 and 7:00.
+5. `HIT_CAP` is now measured against a reference hull (`refHull`: starting hull
+   grown on the clock, never above your max hull), and armour applies after the
+   cap. Buying hull buys extra hits again, which `tests/balance.spec.js` checks.
+6. Retune: `HP_LATE` drops to 2 and is spread over 3:20–10:00. The Architect
+   index goes from 3.2 to 2.6.
+
+**Results** (VETERAN, STRIKER, `--max 1000`, new bot for both columns):
+
+| Bot | Round 1 | Round 2 |
+|---|---|---|
+| novice (seeds 1–12) | n/a | 8% win, median death 3:42 |
+| average (1–24) | 83% win | 29% win |
+| expert (1–24) | 83% win | 58% win |
+| one-shot deaths | 0 | 0 |
+
+Tension per minute, average bot:
+
+```
+round 1   0  8 17  5  0  0  0  5  5  5  5  5  0
+round 2   0  4 17 24 43 47 57 27 30 40 13  0  0
+```
+
+Deaths for the average bot are now spread from 4:00 to 10:30 instead of
+clustering in the opening and at the finale. The finale lasts 29–86 s for
+average and 25–230 s for expert.
+
+**Open issues (round 3).**
+
+- Expert tension falls to 0–11% after 7:00. Experts cruise through late Act II.
+- Both win rates sit a few points under their bands. That's within 24-seed
+  noise, but the next round should ease minutes 4–7 for the average bot.
+- Pilot spread hasn't been re-measured with the new bot.
+
+Reproduce:
+
+```
+node tools/sim/run.mjs --ref d72ac33 --seeds 1-24 --skills average,expert --max 1000   # round 1
+node tools/sim/run.mjs --seeds 1-24 --skills average,expert --max 1000                 # round 2
+```

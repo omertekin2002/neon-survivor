@@ -9,7 +9,9 @@ export const SKILLS = {
   // reads the card previews.
   average: { reactEvery: 10, sight: 340, bulletSense: 0.65, dashSkill: 0.6, jitter: 0.22, greed: 0.8, ultSkill: 0.9, policy: 'greedy' },
   // A practised player: fast reflexes, reads nearly every round, dashes on cue.
-  expert:  { reactEvery: 6, sight: 420, bulletSense: 0.92, dashSkill: 0.92, jitter: 0.08, greed: 1.0, ultSkill: 1.0, policy: 'greedy' },
+  // Calibrated so it beats `average` on 24 seeds: a wider view or constant dashing
+  // made the planner play worse, as it would a person who over-reacts.
+  expert:  { reactEvery: 6, sight: 380, bulletSense: 0.92, dashSkill: 0.8, jitter: 0.08, greed: 0.8, ultSkill: 1.0, policy: 'greedy' },
 };
 
 const q = (arr, p) => {

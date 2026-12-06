@@ -31,120 +31,65 @@ export function installBot(cfg) {
 
   const log = window.__simLog = {
     samples: [], events: [], damageTaken: 0, hits: 0, dashes: 0, ults: 0,
-    lowHpSeconds: 0, critSeconds: 0, minHpFrac: 1,
+    lowHpSeconds: 0, critSeconds: 0, minHpFrac: 1, pickups: {}, bossSeconds: 0,
   };
+  const seenPickups = new WeakSet();
+  let nearPickups = [];
   let tick = 0, held = { x: 0, y: 0, dash: false, ult: false };
   let lastHp = null, secAcc = 0, secMinHp = 1, secDmg = 0, lastLevel = 1;
   let wanderAng = rnd() * Math.PI * 2;
+
+  /* Movement is a short-horizon planner, the way a player reads the screen: try
+     sixteen headings (and standing still), project where the pilot and every
+     visible threat will be a moment from now, and take the heading with the
+     lowest danger, nudged toward loot when it is safe. An earlier force-field
+     version summed a push from every visible body, which let distant crowds
+     shove the pilot into near ones and made a wider view play worse. */
+  let prevX = 0, prevY = 0;
+  const DIRS = [];
+  for (let k = 0; k < 16; k++) DIRS.push([Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+  DIRS.push([0, 0]);
 
   function decide() {
     const w = W(), p = w.player;
     const px = p.x, py = p.y, pr = p.radius;
     const hpFrac = p.health / p.maxHealth;
-    let fx = 0, fy = 0, danger = 0, emergency = false;
-    let edx = 0, edy = 0;   // escape direction for a dash
     const sight2 = cfg.sight * cfg.sight;
+    const spd = p.speed;
 
-    // ---- bodies ----
-    let nearCount = 0, cx = 0, cy = 0;
+    // ---- what the pilot perceives this decision ----
+    const foes = [];
+    let nearCount = 0;
     for (const e of w.enemies) {
       if (e.dead) continue;
-      const dx = px - e.x, dy = py - e.y, d2 = dx * dx + dy * dy;
-      if (d2 > sight2) continue;
-      const d = Math.sqrt(d2) || 1;
-      const gap = Math.max(4, d - e.radius - pr);
-      nearCount++; cx += e.x; cy += e.y;
-      let wgt = (e.boss ? 3.2 : e.elite ? 1.6 : 1) * (e.dmg || 8) / 10;
-      // Things that blow up when they die are read from their colour and kept at
-      // arm's length: volatile elites (165px blast) and bombers (92px).
-      const blast = (e.elite && e.eliteMod && e.eliteMod.key === 'volatile') ? 170 : e.bomber ? 100 : 0;
-      if (blast && d < blast + 40 * cfg.bulletSense) {
-        const k = 2.5 * cfg.bulletSense * (1 - d / (blast + 40));
-        fx += dx / d * k; fy += dy / d * k; danger += k;
-      }
-      // A telegraphed ground strike (Void Reaper): get out of the circle.
-      if (e.telegraph && rnd() < 0.5 + cfg.bulletSense * 0.5) {
-        const t = e.telegraph, tx = px - t.x, ty = py - t.y, td = Math.hypot(tx, ty) || 1;
-        if (td < t.r + pr + 25) {
-          const k = 8 * (1 - td / (t.r + pr + 25)) + 2;
-          fx += tx / td * k; fy += ty / td * k; danger += k;
-          if (t.timer < 0.3) { emergency = true; edx += tx / td; edy += ty / td; }
-        }
-      }
-      if (e.bomber && e.fuse >= 0) { wgt *= 4; if (d < 120) { emergency = true; edx += dx / d; edy += dy / d; } }
-      const f = wgt * 1800 / (gap * gap + 400);
-      fx += dx / d * f; fy += dy / d * f;
-      danger += f;
-      // committed charges: lancer runs and juggernaut dashes. Step off the lane.
-      const lane = (e.lancer && (e.chargeState === 'wind' || e.chargeState === 'run'))
-                || (e.boss && (e.chargeState === 'telegraph' || e.chargeState === 'dash'));
-      if (lane) {
+      const dx = e.x - px, dy = e.y - py;
+      if (dx * dx + dy * dy > sight2) continue;
+      nearCount++;
+      const wgt = (e.boss ? 3 : e.elite ? 1.6 : 1) * Math.sqrt((e.dmg || 8) / 10);
+      const blast = (e.elite && e.eliteMod && e.eliteMod.key === 'volatile') ? 135 : e.bomber ? (e.fuse >= 0 ? 110 : 95) : 0;
+      let lane = null;
+      if ((e.lancer && (e.chargeState === 'wind' || e.chargeState === 'run'))
+          || (e.boss && (e.chargeState === 'telegraph' || e.chargeState === 'dash'))) {
         const ang = e.lancer ? e.aimAng : Math.atan2(e.chargeDirY, e.chargeDirX);
-        const ux = Math.cos(ang), uy = Math.sin(ang);
-        const proj = dx * ux + dy * uy;   // how far down the lane the pilot is
-        const perp = dx * -uy + dy * ux;  // signed distance off the lane
-        if (proj > -20 && Math.abs(perp) < e.radius + pr + 30 && proj < 700) {
-          const s = perp >= 0 ? 1 : -1;
-          const k = 6 * (1 - Math.abs(perp) / (e.radius + pr + 30));
-          fx += -uy * s * k * 3; fy += ux * s * k * 3;
-          danger += k;
-          const running = e.chargeState === 'run' || e.chargeState === 'dash';
-          if (running && proj < 260) { emergency = true; edx += -uy * s; edy += ux * s; }
-        }
+        lane = { ux: Math.cos(ang), uy: Math.sin(ang), width: e.radius + pr + 26, len: e.boss ? 900 : 700 };
       }
-      if (gap < 10 && !e.boss) { emergency = emergency || hpFrac < 0.6; edx += dx / d; edy += dy / d; }
+      const tele = e.telegraph && rnd() < 0.5 + cfg.bulletSense * 0.5 ? e.telegraph : null;
+      foes.push({ x: e.x, y: e.y, vx: e._vx || 0, vy: e._vy || 0, r: e.radius, wgt,
+                  blast: blast && rnd() < 0.4 + cfg.bulletSense * 0.6 ? blast : 0, lane, ex: e.x, ey: e.y, tele });
     }
-
-    // ---- enemy rounds ----
+    const shots = [];
     if (cfg.bulletSense > 0) {
       for (const b of w.ebullets) {
         if (!b.active) continue;
-        const rx = px - b.x, ry = py - b.y;
-        if (rx * rx + ry * ry > sight2) continue;
-        const vv = b.vx * b.vx + b.vy * b.vy || 1;
-        const t = (rx * b.vx + ry * b.vy) / vv;        // time of closest approach
-        if (t < 0 || t > 1.2) continue;
-        const mx = rx - b.vx * t, my = ry - b.vy * t;  // miss vector
-        const miss = Math.hypot(mx, my);
-        const need = b.radius + pr + 12;
-        if (miss > need + 30) continue;
+        const dx = b.x - px, dy = b.y - py;
+        if (dx * dx + dy * dy > sight2) continue;
         if (rnd() > cfg.bulletSense) continue;          // not every round is read
-        const m = miss || 1;
-        const k = (1 - Math.min(1, miss / (need + 30))) * 5 / (t + 0.15);
-        fx += mx / m * k; fy += my / m * k;
-        danger += k;
-        if (t < 0.18 && miss < need) { emergency = true; edx += mx / m; edy += my / m; }
+        shots.push(b);
       }
     }
+    const pools = w.hazards.filter(h => !h.dead && Math.hypot(h.x - px, h.y - py) < cfg.sight + h.r);
 
-    // ---- ground hazards ----
-    for (const h of w.hazards) {
-      if (h.dead) continue;
-      const dx = px - h.x, dy = py - h.y, d = Math.hypot(dx, dy) || 1;
-      if (d < h.r + 40) {
-        const k = 4 * (1 - (d - h.r) / 40);
-        fx += dx / d * k; fy += dy / d * k;
-        danger += k * 0.5;
-      }
-    }
-
-    // ---- walls ----
-    const m = 260;
-    if (px < m) fx += (m - px) / m * 3;
-    if (py < m) fy += (m - py) / m * 3;
-    if (px > w.worldW - m) fx -= (px - (w.worldW - m)) / m * 3;
-    if (py > w.worldH - m) fy -= (py - (w.worldH - m)) / m * 3;
-
-    // ---- crowd: orbit rather than back straight into a wall ----
-    if (nearCount > 3) {
-      cx /= nearCount; cy /= nearCount;
-      const dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy) || 1;
-      const s = cfg.orbitDir;
-      fx += (-dy / d) * s * 0.9; fy += (dx / d) * s * 0.9;
-    }
-
-    // ---- wants ----
-    const safe = danger < 1.2;
+    // ---- what it wants ----
     let target = null, tBest = Infinity;
     for (const pk of w.pickups) {
       if (pk.dead) continue;
@@ -167,27 +112,97 @@ export function installBot(cfg) {
         if (d < tBest && d < 900) { tBest = d; target = c; }
       }
     }
-    const pull = (safe ? 1.0 : 0.35) * cfg.greed;
-    if (target) {
-      const dx = target.x - px, dy = target.y - py, d = Math.hypot(dx, dy) || 1;
-      fx += dx / d * pull; fy += dy / d * pull;
-    } else {
-      // keep moving: a standing target is the easiest one to hit
+    let gx, gy;
+    if (target) { gx = target.x - px; gy = target.y - py; }
+    else {
       wanderAng += (rnd() - 0.5) * 0.4;
-      fx += Math.cos(wanderAng) * 0.5; fy += Math.sin(wanderAng) * 0.5;
-      // drift back toward the middle of the map
-      fx += (w.worldW / 2 - px) / w.worldW * 0.6; fy += (w.worldH / 2 - py) / w.worldH * 0.6;
+      gx = Math.cos(wanderAng) * 200 + (w.worldW / 2 - px) * 0.15;
+      gy = Math.sin(wanderAng) * 200 + (w.worldH / 2 - py) * 0.15;
+    }
+    const gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;
+
+    // ---- danger at a point, `h` seconds from now ----
+    function danger(qx, qy, h) {
+      let c = 0;
+      const m = 70;
+      if (qx < m) c += (m - qx) / m * 6;
+      if (qy < m) c += (m - qy) / m * 6;
+      if (qx > w.worldW - m) c += (qx - (w.worldW - m)) / m * 6;
+      if (qy > w.worldH - m) c += (qy - (w.worldH - m)) / m * 6;
+      for (const f of foes) {
+        const ex = f.x + f.vx * h, ey = f.y + f.vy * h;
+        const dx = qx - ex, dy = qy - ey;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        const gap = d - f.r - pr;
+        if (gap < 6) c += f.wgt * (25 + (6 - gap) * 0.4);
+        else c += f.wgt * 300 / (gap * gap + 300);
+        if (f.blast && d < f.blast) c += 8 * f.wgt;
+        if (f.lane) {
+          const rx = qx - f.ex, ry = qy - f.ey;
+          const proj = rx * f.lane.ux + ry * f.lane.uy;
+          const perp = Math.abs(rx * -f.lane.uy + ry * f.lane.ux);
+          if (proj > -30 && proj < f.lane.len && perp < f.lane.width) c += 30;
+        }
+        if (f.tele && f.tele.timer < h + 0.5) {
+          if (Math.hypot(qx - f.tele.x, qy - f.tele.y) < f.tele.r + pr + 8) c += 40;
+        }
+      }
+      for (const b of shots) {
+        const bx = b.x + b.vx * h, by = b.y + b.vy * h;
+        const d = Math.hypot(qx - bx, qy - by) - b.radius - pr;
+        if (d < 6) c += 22;
+        else if (d < 40) c += 22 * (1 - d / 40) * 0.5;
+      }
+      for (const z of pools) {
+        // corrosive ground is plain to see: a player walks around it, not through
+        if (Math.hypot(qx - z.x, qy - z.y) < z.r + pr + 6) c += 30;
+      }
+      return c;
     }
 
-    let ang = Math.atan2(fy, fx) + (rnd() - 0.5) * 2 * cfg.jitter;
-    const mag = Math.hypot(fx, fy);
-    const out = { x: mag > 0.05 ? Math.cos(ang) : 0, y: mag > 0.05 ? Math.sin(ang) : 0, dash: false, ult: false };
+    const H = cfg.lookahead || [0.15, 0.35, 0.6];
+    const safe = foes.length === 0 || danger(px, py, 0) < 1.5;
+    const pull = (safe ? 1.2 : 0.4) * cfg.greed;
+    let best = DIRS[16], bestCost = Infinity, nearCost = 0;
+    for (const [dx, dy] of DIRS) {
+      let cost = 0, first = 0;
+      for (let k = 0; k < H.length; k++) {
+        const h = H[k];
+        let qx = px + dx * spd * h, qy = py + dy * spd * h;
+        qx = Math.max(pr, Math.min(w.worldW - pr, qx)); qy = Math.max(pr, Math.min(w.worldH - pr, qy));
+        const c = danger(qx, qy, h);
+        if (k === 0) first = c;
+        cost += c * (k === 0 ? 1.4 : 1);
+      }
+      cost -= pull * (dx * gx + dy * gy) * 1.5;
+      cost -= 0.35 * (dx * prevX + dy * prevY);       // keep a heading; no dithering
+      cost += rnd() * cfg.jitter * 2;                   // misreads
+      if (cost < bestCost) { bestCost = cost; best = [dx, dy]; nearCost = first; }
+    }
+    let [ox, oy] = best;
+    if (cfg.jitter > 0 && (ox || oy)) {
+      const a = Math.atan2(oy, ox) + (rnd() - 0.5) * cfg.jitter;
+      ox = Math.cos(a); oy = Math.sin(a);
+    }
+    prevX = ox; prevY = oy;
+    const out = { x: ox, y: oy, dash: false, ult: false };
 
     // ---- verbs ----
-    if (emergency && p.dash.charges > 0 && rnd() < cfg.dashSkill) {
-      const el = Math.hypot(edx, edy);
-      if (el > 0.01) { out.x = edx / el; out.y = edy / el; }
-      out.dash = true;
+    // Dash when the best walking option still collides within a fraction of a
+    // second: pick the dash heading whose landing spot is safest.
+    if (nearCost >= 20 && p.dash.charges > 0 && rnd() < cfg.dashSkill) {
+      const reach = spd * (p.dash.power || 5.2) * (p.dash.dur || 0.15);
+      let dBest = null, dCost = Infinity;
+      for (const [dx, dy] of DIRS) {
+        if (!dx && !dy) continue;
+        const qx = Math.max(pr, Math.min(w.worldW - pr, px + dx * reach));
+        const qy = Math.max(pr, Math.min(w.worldH - pr, py + dy * reach));
+        const c = danger(qx, qy, 0.2) + danger(qx, qy, 0.45);
+        if (c < dCost) { dCost = c; dBest = [dx, dy]; }
+      }
+      // only when the landing spot is clearly better than walking: a wasted charge
+      // is a dash you will not have when it matters
+      if (dBest && dCost < nearCost * 0.5) { out.x = dBest[0]; out.y = dBest[1]; out.dash = true; prevX = dBest[0]; prevY = dBest[1]; }
     }
     if (p.ult.charge >= p.ult.max && rnd() < cfg.ultSkill) {
       if (w.boss || nearCount >= 14 || hpFrac < 0.4) out.ult = true;
@@ -210,6 +225,16 @@ export function installBot(cfg) {
     if (frac < 0.35) log.lowHpSeconds += dt;
     if (frac < 0.15) log.critSeconds += dt;
     if (p.level !== lastLevel) { lastLevel = p.level; }
+    if (w.boss) log.bossSeconds += dt;
+    // a pickup that was next to the pilot last tick and is gone now was collected
+    const live = new Set(w.pickups);
+    for (const pk of nearPickups) {
+      if ((!live.has(pk) || pk.dead) && !seenPickups.has(pk)) {
+        seenPickups.add(pk);
+        log.pickups[pk.kind] = (log.pickups[pk.kind] || 0) + 1;
+      }
+    }
+    nearPickups = w.pickups.filter(pk => !pk.dead && Math.hypot(pk.x - p.x, pk.y - p.y) < 90);
     secAcc += dt;
     if (secAcc >= 1 - 1e-9) {
       secAcc -= 1;

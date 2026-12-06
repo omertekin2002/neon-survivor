@@ -81,8 +81,11 @@ async function newPage(browser, base) {
 }
 
 export async function playRun(page, job, opts) {
-  const skill = SKILLS[job.skill];
-  if (!skill) throw new Error('unknown skill ' + job.skill);
+  // a skill can carry overrides for experiments: "expert:sight=340:greed=0.8"
+  const [skillName, ...mods] = job.skill.split(':');
+  if (!SKILLS[skillName]) throw new Error('unknown skill ' + job.skill);
+  const skill = { ...SKILLS[skillName] };
+  for (const m of mods) { const [k, v] = m.split('='); skill[k] = isNaN(Number(v)) ? v : Number(v); }
   const cfg = { ...skill, seed: job.seed, orbitDir: job.seed % 2 ? 1 : -1 };
   const cardRng = mulberry(job.seed * 7919 + 17);
   await page.evaluate(({ seed, pilot, diff }) => {
@@ -121,6 +124,7 @@ export async function playRun(page, job, opts) {
       hpFrac: p.health / p.maxHealth, maxHp: p.maxHealth, up: p.up, evolved: Object.keys(p.evolved),
       dps: window.__neon_test.estimate().dps,
       damageTaken: L.damageTaken, hits: L.hits, dashes: L.dashes, ults: L.ults,
+      pickups: L.pickups, bossSeconds: L.bossSeconds,
       lowHpSeconds: L.lowHpSeconds, critSeconds: L.critSeconds, minHpFrac: L.minHpFrac,
       samples: L.samples,
     };
