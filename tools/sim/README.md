@@ -45,5 +45,5 @@ npm run sim:check                                                   # fail if a 
   The target is zero.
 - **finale fight**: seconds from the Architect spawning (12:00) to its death.
 
-The baseline before the rebalance is commit `SIM_BASELINE`
-(`--ref SIM_BASELINE`), the harness on the original balance.
+The baseline before the rebalance is commit `df25867`
+(`--ref df25867`), the harness on the original balance.

@@ -3209,7 +3209,16 @@ const ELITE_MODS = [
 /* Slightly steeper early, meaningfully gentler past the six-minute mark. The old
    curve's t^1.9 term ran away hard enough that long runs ended at a wall the
    build could never have out-scaled, rather than on a mistake you could name. */
-const hpScale  = t => (1 + t*0.016 + Math.pow(t/86, 1.85)) * DIFF.hp;
+/* The second half of the runaway: from 1:30 to 5:30 a build's damage grows about
+   15x while this curve grew about 3x, so the time it takes to kill a body fell off
+   a cliff and the field emptied itself on arrival. `HP_LATE` is a smooth step that
+   quadruples hulls across exactly that window, holding the ratio of player damage
+   to enemy hull roughly level from the third minute on (tools/sim, round 1). The
+   opening is untouched. Fewer kills also means less XP, so the two curves now pull
+   against each other instead of feeding each other. */
+const HP_LATE = 4, HP_LATE_FROM = 120, HP_LATE_TO = 600;
+const smoothstep = (a, b, t) => { const x = clamp((t-a)/(b-a), 0, 1); return x*x*(3-2*x); };
+const hpScale  = t => (1 + t*0.016 + Math.pow(t/86, 1.85)) * (1 + HP_LATE*smoothstep(HP_LATE_FROM, HP_LATE_TO, t)) * DIFF.hp;
 /* Damage has to climb faster than it used to. The player's effective hull grows
    from three directions at once (max HP, armour, and Bulwark compounding on top of
    both), so a curve this shallow meant that from about the four-minute mark
@@ -3531,7 +3540,7 @@ function spawnBoss(forceKey){
   // Time already scales boss hulls steeply. A fixed finale index prevents a
   // player who killed routine bosses efficiently from being punished with a
   // dramatically larger Architect than a player who stalled them.
-  const indexScale = isFinal ? 4.25 : 1 + Math.min(idx,9)*0.42;
+  const indexScale = isFinal ? 3.2 : 1 + Math.min(idx,9)*0.42;
   const baseHp  = 340 * hpScale(elapsed)  * indexScale;
   const damageIndex = isFinal ? 4.25 : Math.min(idx,9);
   const baseDmg = 18  * dmgScale(elapsed) * (1 + damageIndex*0.1);
@@ -3635,6 +3644,15 @@ function updatePressure(dt){
 }
 function pressure(){ return pressureSmooth; }
 
+/* Act II used to go quiet. With hulls keeping pace the field no longer empties
+   itself, but from about six minutes a settled build still met only one or two
+   bodies a minute, while sustain refilled the hull between them: simulated
+   pilots spent minutes 6-11 above 85% hull (tools/sim, round 1). The late game
+   now brings more bodies per second, ramping from 4:00 to 11:00, so pressure is
+   a crowd you have to manage rather than a lull before the finale. */
+const DENSITY_LATE = 0.8, DENSITY_FROM = 240, DENSITY_TO = 660;
+const lateDensity = t => 1 + DENSITY_LATE * smoothstep(DENSITY_FROM, DENSITY_TO, t);
+
 function updateSpawning(dt){
   const bossFight = bossAlive && bossRef && !bossRef.dead;
 
@@ -3649,7 +3667,7 @@ function updateSpawning(dt){
   if (spawnTimer <= 0){
     // Apply the profile after the floor so density differences remain real late
     // in the run instead of all three profiles collapsing onto 0.26 seconds.
-    spawnTimer = (Math.max(0.24, (1.2 - spawnClock*0.0055) / pr) / DIFF.spawn) * (bossFight ? 2.8 : 1);
+    spawnTimer = (Math.max(0.24, (1.2 - spawnClock*0.0055) / pr) / DIFF.spawn / lateDensity(spawnClock)) * (bossFight ? 2.8 : 1);
     const types = availableTypes(spawnClock);
     // gentler ramp than the old /85: the field used to saturate to the body cap
     // inside four minutes, after which the director had no headroom left to push
@@ -4456,6 +4474,16 @@ function killEnemy(e){
    melee-range builds stay viable. Its rate limit is the per-enemy touch
    cooldown plus contactGrace, both owned by the caller. */
 let contactGrace = 0;
+/* NO ONE-SHOTS. Enemy damage scales with the clock, so by mid-run a volatile
+   elite's death blast or a Void Reaper strike could exceed a full hull, and
+   auto-aim decides when that elite dies, not you. Simulated runs were dying from
+   100% in a single frame (tools/sim, round 1). After armour, one hit now takes at
+   most HIT_CAP of max hull: big attacks still hurt badly, but losing takes a run
+   of mistakes you can see coming, not one. */
+const HIT_CAP = 0.4;
+function mitigateHit(amount){
+  return Math.min(amount * (1 - player.armor), player.maxHealth * HIT_CAP);
+}
 function taintBossFights(){
   for (let i=0;i<enemies.length;i++) if (enemies[i].boss) enemies[i].cleanFight = false;
 }
@@ -4475,7 +4503,7 @@ function contactDamage(amount, sx, sy, src){
     return;
   }
 
-  amount *= (1 - player.armor);
+  amount = mitigateHit(amount);
   player.health -= amount;
   taintBossFights();
   player.hitFlashT = 0.13;
@@ -4507,7 +4535,7 @@ function damagePlayer(amount, ignoreIFrames, sx, sy, src){
     return;
   }
 
-  amount *= (1 - player.armor);
+  amount = mitigateHit(amount);
   player.health -= amount;
   taintBossFights();
   player.invT = 0.55;
@@ -4564,6 +4592,20 @@ function retaliateBlast(){
   retaliating = false;
 }
 
+/* XP needed to clear `level`. The old curve was gentle forever, and XP income
+   rises with kill rate, which rises with power: a feedback loop with nothing to
+   stop it. Simulated runs reached level 50 by 4:00 and 125+ by 12:00 with every
+   line maxed and all nine evolutions owned, after which nothing could touch the
+   pilot (tools/sim baseline). The first ten levels keep the old pacing — the
+   opening is where you learn the systems — and the requirement then climbs fast
+   enough that income cannot outrun it, so a run ends around level 40: room for a
+   build and two or three evolutions, not for everything. */
+const XP_LATE_START = 10, XP_LATE_K = 0.06, XP_LATE_POW = 1.5;
+function xpRequired(level){
+  const late = 1 + Math.pow(Math.max(0, level - XP_LATE_START), XP_LATE_POW) * XP_LATE_K;
+  return Math.round((5 + level*3.6 + Math.pow(level, 1.62)) * late);
+}
+
 function grantXP(amount){
   player.xp += amount * player.xpMult;
   let guard = 0;
@@ -4575,8 +4617,7 @@ function grantXP(amount){
        minute to hand out a fraction of a percent. The curve is untouched up to
        45 (early pacing was good) and steepens after, so late level-ups stay
        occasional and stay worth stopping for. */
-    const late = 1 + Math.max(0, player.level - 45) * 0.02;
-    player.xpToNext = Math.round(5 + player.level*3.6 + Math.pow(player.level, 1.62) * late);
+    player.xpToNext = xpRequired(player.level);
     pendingLevelUps++;
     levelUpReason = 'LEVEL UP';
     if (player.level % 4 === 0) player.rerolls++;
