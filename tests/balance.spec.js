@@ -104,3 +104,37 @@ test('a ring that is outrun until it is recycled pays nothing', async ({ page })
   expect(r.wave).toBe(null);
   expect(r.broken).toBe(0);
 });
+
+test('after the first, each evolution also waits for its level: 22, 34, 46', async ({ page }) => {
+  await startRun(page, { seed: 3 });
+  const r = await page.evaluate(() => {
+    const t = window.__neon_test;
+    const evoIds = () => t.offers().filter(o => o.u.evo).map(o => o.u.id);
+    t.upgrade('blades', 4);
+    const first = evoIds();                       // level 1, first slot is open
+    t.upgrade('evo_bladestorm', 1);
+    t.upgrade('chain', 3);
+    const lockedAt21 = (t.player().level = 21, evoIds());
+    const openAt22 = (t.player().level = 22, evoIds());
+    return { first, lockedAt21, openAt22 };
+  });
+  expect(r.first).toContain('evo_bladestorm');
+  expect(r.lockedAt21).not.toContain('evo_stormcall');
+  expect(r.openAt22).toContain('evo_stormcall');
+});
+
+test('every boss kill schedules the next ring inside the gap before the next boss', async ({ page }) => {
+  await startRun(page, { seed: 5 });
+  const r = await page.evaluate(() => {
+    const t = window.__neon_test;
+    t.setElapsed(300); t.setSpawnClock(300);
+    const b = t.boss();
+    b.phaseGate = 0; b.phases = []; t.hitEnemy(b, 1e12);
+    const w = t.world();
+    return { kills: w.bossKills, timer: w.waveTimer, gap: w.nextBossTime - w.elapsed };
+  });
+  expect(r.kills).toBe(1);
+  expect(r.gap).toBeGreaterThan(50);
+  expect(r.timer).toBeGreaterThanOrEqual(0.35 * r.gap - 1e-6);
+  expect(r.timer).toBeLessThanOrEqual(0.5 * r.gap + 1e-6);
+});

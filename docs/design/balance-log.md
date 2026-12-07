@@ -495,3 +495,69 @@ The pilot spread narrowed from 37 points (13–50%) to 13 points (28–41%).
 - Expert tension is still 0–13% in most minutes.
 - Winners finish 4–5 evolutions, above the 2–4 target.
 - Only 1.2–2.8 waves fire per run, because boss fights pause the wave clock.
+
+## Round 7: a rhythm in the mid-game, evolutions you work toward
+
+**Problems** (round 6 baseline, reproduced exactly on `main`):
+
+- The wave clock paused for every boss fight. Bosses fill most of the
+  mid-game, so only 1.9 rings fired per average run and 2.8 per expert run.
+- Winners finished 4.7 evolutions (expert) and 3.8 (average), against a target
+  of 2–4. Every completed recipe was guaranteed in the next draft, so a long
+  run collected most of the ladder.
+- Expert tension was 0–13% in most minutes.
+
+**Changes.**
+
+1. **One ring in every gap between bosses.** Every boss kill sets the wave timer
+   to 35–50% of the gap to the next boss (`WAVE_GAP_LO`, `WAVE_GAP_HI`). A boss
+   waits until a ring has resolved, so the two never stack. The mid-game now
+   runs boss, breather, ring, breather, boss.
+2. **Waves start at 3:00** (`WAVE_FROM` 240 → 180). Ring size still grows from
+   12 at the start, so rings reach a given size a minute earlier than before.
+3. **Evolution slots.** Your first evolution comes when you complete its
+   recipe. Each one after that also needs a level: 22, 34, 46, then 58 and up
+   (`evoSlotLevel(k) = 10 + 12k`). A completed recipe that is waiting shows
+   `AT LV n` in the tracker, with a one-time toast. The draft itself is now the
+   announcement, so no toast arrives after you've already seen the card.
+4. `waveStats` also counts warned and cancelled rings, and the sim summary
+   shows cancellations.
+
+**Results** (VETERAN, STRIKER, seeds 1–16 and 25–40, `--max 1000`):
+
+```
+node tools/sim/run.mjs --seeds 1-16,25-40 --skills average,expert --max 1000 --out tools/sim/out/r7.json
+```
+
+| | Round 6 average | Round 7 average | Round 6 expert | Round 7 expert |
+|---|---|---|---|---|
+| Win rate | 31% | 41% | 75% | 75% |
+| Rings per run | 1.9 | 2.9 | 2.8 | 3.4 |
+| Rings broken | 1.7 | 2.4 | 2.2 | 2.5 |
+| Winners' evolutions | 3.8 | 3.5 | 4.7 | 3.3 |
+| Winners' level | 46 | 46 | 46 | 45 |
+| Tension, minutes 5–11 | 15–44% | 10–29% | 0–13% | 3–20% |
+| One-shot deaths | 0 | 0 | 0 | 0 |
+
+- Winners now finish 3.3–3.5 evolutions, inside the 2–4 target.
+- Expert tension is about 4–20% from minute 5 to minute 11, up from mostly
+  0–13%. It's no longer flat. Expert win rate holds at 75%.
+- Average win rate rose from 31% to 41%. Fewer evolutions didn't make runs
+  harder for the average bot. More rings meant more ring rewards (2.4 broken
+  per run, each paying a powerup), and the bosses spaced out by rings give
+  more time to recover. 41% sits in the middle of the 30–55% band.
+- Average-bot tension dips to 10–12% in minutes 7, 9 and 10, just under the
+  15% floor. Watch this next round.
+- The average bot misses about one ring in six.
+
+**Tried and reverted.** Cutting the boss-kill heal from 25% to 12% (round 7c)
+didn't raise expert tension (7–14%, down from 3–20%). It pushed average-bot
+deaths into the opening instead: 9 of 19 deaths came before 3:30. The heal
+protects weaker players more than strong ones, so it stays.
+
+**Open.**
+
+- Average-bot tension dips just under 15% in a few mid-game minutes.
+- Expert tension is up, but still below average-bot tension. The expert bot
+  dodges far better than any person. A real expert's tension is probably
+  higher than this, so don't chase this number further with the bot alone.
