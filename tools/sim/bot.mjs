@@ -46,6 +46,18 @@ export function installBot(cfg) {
      version summed a push from every visible body, which let distant crowds
      shove the pilot into near ones and made a wider view play worse. */
   let prevX = 0, prevY = 0;
+  // Each enemy round is read or missed once, for its whole flight: a player who
+  // misses a round keeps missing it. Pooled rounds are re-rolled when reused.
+  const readMemo = new WeakMap();
+  const reads = b => {
+    const m = readMemo.get(b);
+    if (m && m.life <= b.life) { m.life = b.life; return m.seen; }
+    const seen = rnd() < cfg.bulletSense;
+    readMemo.set(b, { life: b.life, seen });
+    return seen;
+  };
+  // Whether this pilot goes for a given OVERCHARGE node, decided once per node.
+  let nodeRef = null, nodeWanted = false;
   const DIRS = [];
   for (let k = 0; k < 16; k++) DIRS.push([Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
   DIRS.push([0, 0]);
@@ -83,10 +95,11 @@ export function installBot(cfg) {
         if (!b.active) continue;
         const dx = b.x - px, dy = b.y - py;
         if (dx * dx + dy * dy > sight2) continue;
-        if (rnd() > cfg.bulletSense) continue;          // not every round is read
+        if (!reads(b)) continue;                        // not every round is read
         shots.push(b);
       }
     }
+    const walls = w.pylons.filter(y => Math.hypot(y.x - px, y.y - py) < cfg.sight + y.r);
     const pools = w.hazards.filter(h => !h.dead && Math.hypot(h.x - px, h.y - py) < cfg.sight + h.r);
 
     // ---- what it wants ----
@@ -112,6 +125,16 @@ export function installBot(cfg) {
         if (d < tBest && d < 900) { tBest = d; target = c; }
       }
     }
+    // OVERCHARGE node: shown on the HUD from anywhere, so it is fair game. Go and
+    // hold the ring when healthy enough; inside it, stay near the middle.
+    if (w.node !== nodeRef) { nodeRef = w.node; nodeWanted = !!w.node && rnd() < cfg.objective; }
+    let nodeGoal = null;
+    if (w.node && nodeWanted && (hpFrac > 0.4 || w.node.held)) {
+      const d = Math.hypot(w.node.x - px, w.node.y - py);
+      if (d > w.node.r * 0.45) nodeGoal = w.node;
+      else if (!target || target.kind !== 'heal') target = null;
+    }
+    if (nodeGoal && !(target && target.kind === 'heal' && hpFrac < 0.5)) target = nodeGoal;
     let gx, gy;
     if (target) { gx = target.x - px; gy = target.y - py; }
     else {
@@ -152,6 +175,10 @@ export function installBot(cfg) {
         const d = Math.hypot(qx - bx, qy - by) - b.radius - pr;
         if (d < 6) c += 22;
         else if (d < 40) c += 22 * (1 - d / 40) * 0.5;
+      }
+      for (const y of walls) {
+        // pylons are solid: the pilot cannot stand inside one
+        if (Math.hypot(qx - y.x, qy - y.y) < y.r + pr) c += 18;
       }
       for (const z of pools) {
         // corrosive ground is plain to see: a player walks around it, not through
@@ -268,10 +295,18 @@ export function installBot(cfg) {
    - 'greedy' : evolutions first, then the best preview gain, weighted toward
                 damage early and hull when hurt (what the card UI teaches). */
 export function chooseCard(policy, rngValue) {
+  // Copy of the evolution recipes in index.html (`req`), which the card UI shows.
+  const EVO_RECIPES = [
+    [['pierce', 3], ['projspeed', 2]], [['blades', 4]], [['chain', 3]], [['gravity', 2], ['nova', 2]],
+    [['explosive', 3], ['multishot', 2]], [['cryo', 3], ['nova', 2]], [['drone', 4]],
+    [['execute', 3], ['crit', 3]], [['phasedash', 3], ['dashcool', 2]],
+  ];
   const T = window.__neon_test;
   const picks = T.picks();
   if (!picks.length) return -1;
   if (policy === 'random') return Math.floor(rngValue * picks.length);
+  // A new player half reads the cards: sometimes the shiny one, sometimes the best.
+  if (policy === 'casual' && rngValue < 0.5) return Math.floor(rngValue * 2 * picks.length);
   const evo = picks.findIndex(o => o.evo);
   if (evo >= 0) return evo;
   const p = T.world().player;
@@ -279,7 +314,17 @@ export function chooseCard(policy, rngValue) {
   let best = 0, bestScore = -Infinity;
   picks.forEach((o, i) => {
     const g = T.gain(i) || { dps: 0, ehp: 0 };
-    const sc = g.dps + g.ehp * (0.55 + hurt) + rngValue * 0.02 * i;
+    let sc = g.dps + g.ehp * (0.55 + hurt) + rngValue * 0.02 * i;
+    // A practised player builds toward an evolution they have already started.
+    if (policy === 'planner') {
+      for (const req of EVO_RECIPES) {
+        const line = req.find(([id]) => id === o.id);
+        if (!line) continue;
+        const have = (p.up[line[0]] || 0);
+        const started = req.some(([id]) => (p.up[id] || 0) > 0);
+        if (have < line[1] && started) sc += 0.12;
+      }
+    }
     if (sc > bestScore) { bestScore = sc; best = i; }
   });
   return best;

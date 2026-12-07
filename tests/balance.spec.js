@@ -38,3 +38,16 @@ test('armour still reduces a capped hit', async ({ page }) => {
   const snap = await snapshot(page);
   expect(snap.player.hp).toBeCloseTo(110 - 44 * (1 - armor), 1);
 });
+
+test('the Architect takes rising damage once its meltdown starts, so the finale always ends', async ({ page }) => {
+  await startRun(page, { seed: 3 });
+  const dealt = await page.evaluate(() => {
+    const t = window.__neon_test;
+    const b = t.boss('architect');
+    b.phaseGate = 0; b.phases = [];
+    const hit = age => { b.ageT = age; const before = b.hp; t.hitEnemy(b, 100); return before - b.hp; };
+    return { early: hit(10), onset: hit(100), late: hit(160) };
+  });
+  expect(dealt.onset).toBeCloseTo(dealt.early, 3);
+  expect(dealt.late).toBeCloseTo(dealt.early * 3, 3);
+});

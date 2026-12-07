@@ -4,14 +4,14 @@
 export const SKILLS = {
   // A player in their first few runs: slow to read the screen, rarely dashes,
   // ignores most incoming fire and takes cards at random.
-  novice:  { reactEvery: 15, sight: 260, bulletSense: 0.35, dashSkill: 0.25, jitter: 0.45, greed: 0.6, ultSkill: 0.5, policy: 'random' },
+  novice:  { reactEvery: 15, sight: 260, bulletSense: 0.35, dashSkill: 0.25, jitter: 0.45, greed: 0.6, ultSkill: 0.5, objective: 0.3, policy: 'casual' },
   // A player who has learned the systems: dodges most rounds, dashes out of trouble,
   // reads the card previews.
-  average: { reactEvery: 10, sight: 340, bulletSense: 0.65, dashSkill: 0.6, jitter: 0.22, greed: 0.8, ultSkill: 0.9, policy: 'greedy' },
+  average: { reactEvery: 10, sight: 340, bulletSense: 0.65, dashSkill: 0.6, jitter: 0.22, greed: 0.8, ultSkill: 0.9, objective: 0.7, policy: 'greedy' },
   // A practised player: fast reflexes, reads nearly every round, dashes on cue.
-  // Calibrated so it beats `average` on 24 seeds: a wider view or constant dashing
-  // made the planner play worse, as it would a person who over-reacts.
-  expert:  { reactEvery: 6, sight: 380, bulletSense: 0.92, dashSkill: 0.8, jitter: 0.08, greed: 0.8, ultSkill: 1.0, policy: 'greedy' },
+  // Reads nearly every round and goes for every node. (The 'planner' draft, which
+  // chases evolutions, lost more runs than greedy drafting: see balance-log round 3.)
+  expert:  { reactEvery: 6, sight: 380, bulletSense: 0.92, dashSkill: 0.8, jitter: 0.08, greed: 0.8, ultSkill: 1.0, objective: 1.0, policy: 'greedy' },
 };
 
 const q = (arr, p) => {

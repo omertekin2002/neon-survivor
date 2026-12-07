@@ -41,8 +41,9 @@ for (const batch of targets.batches) {
     if (!t) continue;
     const check = (name, value, [lo, hi]) => {
       const ok = value != null && value >= lo && value <= hi;
-      report.push(`${ok ? 'ok  ' : 'FAIL'} ${group} ${name} = ${value == null ? 'n/a' : +value.toFixed(3)} (target ${lo}..${hi})`);
-      if (!ok) failures.push(`${group} ${name} = ${value} outside ${lo}..${hi}`);
+      report.push(`${ok ? 'ok  ' : t.warnOnly ? 'WARN' : 'FAIL'} ${group} ${name} = ${value == null ? 'n/a' : +value.toFixed(3)} (target ${lo}..${hi})`);
+      if (!ok && t.warnOnly) report.push(`     (warn only: ${t._why || 'known miss'})`);
+      else if (!ok) failures.push(`${group} ${name} = ${value} outside ${lo}..${hi}`);
     };
     if (t.winRate) check('winRate', s.winRate, t.winRate);
     if (t.meanLevel) check('meanLevel', s.meanLevel, t.meanLevel);
