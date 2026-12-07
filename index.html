@@ -2353,7 +2353,9 @@ const CLASSES = [
     // when one capped hit was a third of the hull. Still the most fragile pilot.
     stats:{ maxHealth:96, speed:254, damage:6.4, fireRate:2.8, projectileCount:3, projectileSpeed:520,
             critChance:0.05, critMult:2, pierce:0, dashCharges:3 },
-    init(p){ p.dash.cd = 1.7; p.spreadBase = 0.17; },
+    // 10% armour (round 4): hull alone did not fix the 2:00-3:40 cliff, where half
+    // of simulated TEMPEST deaths happened; armour scales with everything after.
+    init(p){ p.dash.cd = 1.7; p.spreadBase = 0.17; p.armor = 0.10; },
   },
   {
     id:'warden', name:'WARDEN', role:'BRUISER', icon:'⛨', color:'#39ff88', shape:'hex',
@@ -3231,7 +3233,11 @@ const hpScale  = t => (1 + t*0.016 + Math.pow(t/86, 1.85)) * (1 + HP_LATE*smooth
    nothing on the field could meaningfully hurt you. The first two minutes are
    near-identical on purpose — the opening was well paced — and the gap widens from
    there: roughly +10% at 2:00, +25% at 4:00, +35% by 12:00. */
-const dmgScale = t => (1 + t*0.0058 + Math.pow(t/170, 1.5)) * DIFF.dmg;
+/* Round 4: from 6:00 on, held-out simulated experts sat at 87-100% hull in every
+   minute (tension 0%). Act III hits now climb an extra 50% by 12:00, which the
+   per-hit cap keeps survivable but no longer ignorable. */
+const DMG_LATE = 0.5;
+const dmgScale = t => (1 + t*0.0058 + Math.pow(t/170, 1.5)) * (1 + DMG_LATE*smoothstep(360, 720, t)) * DIFF.dmg;
 /* Speed was capped at +36%, and the comment here used to claim that was enough to
    "catch a boots-stacked player". It was not, and the arithmetic was never close:
    Swift Boots alone is +77%, before Overdrive and Frenzy, so a maxed pilot ran at
@@ -3546,9 +3552,9 @@ function spawnBoss(forceKey){
   // Time already scales boss hulls steeply. A fixed finale index prevents a
   // player who killed routine bosses efficiently from being punished with a
   // dramatically larger Architect than a player who stalled them.
-  const indexScale = isFinal ? 2.6 : 1 + Math.min(idx,9)*0.42;
+  const indexScale = isFinal ? 3.0 : 1 + Math.min(idx,9)*0.42;
   const baseHp  = 340 * hpScale(elapsed)  * indexScale;
-  const damageIndex = isFinal ? 4.25 : Math.min(idx,9);
+  const damageIndex = isFinal ? 5 : Math.min(idx,9);
   const baseDmg = 18  * dmgScale(elapsed) * (1 + damageIndex*0.1);
 
   // Drop it a screen away in open ground. Clamping a single angle against the
@@ -4655,7 +4661,7 @@ function retaliateBlast(){
    opening is where you learn the systems — and the requirement then climbs fast
    enough that income cannot outrun it, so a run ends around level 40: room for a
    build and two or three evolutions, not for everything. */
-const XP_LATE_START = 10, XP_LATE_K = 0.06, XP_LATE_POW = 1.5;
+const XP_LATE_START = 10, XP_LATE_K = 0.075, XP_LATE_POW = 1.5;
 function xpRequired(level){
   const late = 1 + Math.pow(Math.max(0, level - XP_LATE_START), XP_LATE_POW) * XP_LATE_K;
   return Math.round((5 + level*3.6 + Math.pow(level, 1.62)) * late);

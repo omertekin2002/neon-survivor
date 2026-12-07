@@ -305,26 +305,27 @@ export function chooseCard(policy, rngValue) {
   const picks = T.picks();
   if (!picks.length) return -1;
   if (policy === 'random') return Math.floor(rngValue * picks.length);
-  // A new player half reads the cards: sometimes the shiny one, sometimes the best.
-  if (policy === 'casual' && rngValue < 0.5) return Math.floor(rngValue * 2 * picks.length);
-  const evo = picks.findIndex(o => o.evo);
+  // A new player mostly takes whatever looks good and does not yet know what an
+  // evolution is: random 70% of the time, the best-looking card otherwise.
+  if (policy === 'casual' && rngValue < 0.7) return Math.floor(rngValue / 0.7 * picks.length);
+  const evo = policy === 'casual' ? -1 : picks.findIndex(o => o.evo);
   if (evo >= 0) return evo;
   const p = T.world().player;
   const hurt = 1 - p.health / p.maxHealth;
+  let focus = null, focusDone = 0;
+  for (const req of EVO_RECIPES) {
+    if (req.every(([id, n]) => (p.up[id] || 0) >= n)) continue;
+    const done = req.reduce((a, [id, n]) => a + Math.min(n, p.up[id] || 0) / n, 0) / req.length;
+    if (done > focusDone) { focusDone = done; focus = req; }
+  }
   let best = 0, bestScore = -Infinity;
   picks.forEach((o, i) => {
     const g = T.gain(i) || { dps: 0, ehp: 0 };
     let sc = g.dps + g.ehp * (0.55 + hurt) + rngValue * 0.02 * i;
     // A practised player builds toward an evolution they have already started.
-    if (policy === 'planner') {
-      for (const req of EVO_RECIPES) {
-        const line = req.find(([id]) => id === o.id);
-        if (!line) continue;
-        const have = (p.up[line[0]] || 0);
-        const started = req.some(([id]) => (p.up[id] || 0) > 0);
-        if (have < line[1] && started) sc += 0.12;
-      }
-    }
+    // Commits to the one recipe furthest along and nudges cards that advance it;
+    // the nudge is small next to a typical card's 3-15% gain.
+    if (policy === 'planner' && focus && focus.some(([id, n]) => id === o.id && (p.up[id] || 0) < n)) sc += 0.03;
     if (sc > bestScore) { bestScore = sc; best = i; }
   });
   return best;

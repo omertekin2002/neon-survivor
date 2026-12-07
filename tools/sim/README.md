@@ -8,7 +8,7 @@ Runs are seeded, so the same command gives the same numbers every time.
 ```
 npm run sim -- --seeds 1-12 --skills novice,average,expert --max 1000 --out tools/sim/out/now.json
 npm run sim -- --ref <commit> --seeds 1-12 --skills average        # replay an older balance
-npm run sim:check                                                   # fail if a metric leaves its band
+npm run sim:check                                                   # fail if a metric leaves its band (32 seeds x 3 skills + pilots: about 90 min on 4 cores)
 ```
 
 | Flag | Default | Meaning |
@@ -16,7 +16,7 @@ npm run sim:check                                                   # fail if a 
 | `--seeds` | `1-12` | Seed list or ranges, e.g. `1-8,20` |
 | `--pilots` | `striker` | `striker,tempest,warden,reaper,echo` |
 | `--diffs` | `veteran` | `recruit,veteran,nightmare` |
-| `--skills` | `average` | `novice,average,expert` (see `metrics.mjs`) |
+| `--skills` | `average` | `novice,average,expert` (see `metrics.mjs`). Override any knob for an experiment: `expert:policy=planner`, `average:sight=420` |
 | `--max` | `900` | Stop a run at this many seconds (the finale spawns at 720) |
 | `--endless` | off | Keep playing after a win |
 | `--workers` | `4` | Parallel pages |

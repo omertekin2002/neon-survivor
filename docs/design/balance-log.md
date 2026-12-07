@@ -292,3 +292,55 @@ Round 4 priorities:
 2. Fix TEMPEST's 2:00–3:40 cliff, with something other than more hull.
 3. Fix the sim: make the planner draft selectable with a sane bonus, make the
    novice truly casual, and use 32 seeds per claim.
+
+## Round 4: make strong builds sweat, and measure properly
+
+**Method.** Every claim now uses 32 seeds: 1–16 plus 25–40. Half of those
+seeds were never used for tuning.
+
+The novice card policy is now truly casual. It picks at random 70% of the
+time and doesn't know what evolutions are. The expert's evolution-chasing
+draft can be selected with `expert:policy=planner`. It commits to the one
+recipe furthest along, with a small +0.03 nudge.
+
+**Changes.**
+
+1. **`DMG_LATE`:** enemy damage climbs an extra 50% between 6:00 and 12:00.
+   The hit cap keeps any single hit survivable.
+2. **`XP_LATE_K`:** goes from 0.06 to 0.075, so winners land at about level
+   37–43 instead of 42–56.
+3. **Architect:** hull index goes from 2.6 to 3.0, and damage index from 4.25
+   to 5.
+4. **TEMPEST:** gets 10% armour.
+
+**Results** (VETERAN, 32 seeds; before = round 3, pooled audit numbers):
+
+| | Round 3 | Round 4 | Target |
+|---|---|---|---|
+| STRIKER novice | 31% | 3% | 0–20% |
+| STRIKER average | 53% | 41% | 30–55% |
+| STRIKER expert | 88% | 69% | 60–85% |
+| TEMPEST average | 34% | 28% | 30–55% |
+| average level at end | 42–56 (winners) | 37 | 35–50 |
+| average evolutions | 3.7 | 3.3 | 2–4 |
+| expert finale, median | ~42 s | 62 s | 40–120 s |
+| one-shot deaths | 0 | 0 | 0 |
+
+For the first time, STRIKER is inside every design band at all three skill
+levels. `targets.json` now gates against the philosophy's exact bands.
+
+Average-bot tension is 16–33% in most minutes from 3:00 to 13:00. Minutes 9
+and 12 dip to 10% and 7%.
+
+TEMPEST's early cliff is gone. Its deaths now spread from 3:00 to 8:00 instead
+of bunching at 2:00–3:40, but it sits just under the band.
+
+**Still open.**
+
+- **Expert tension stays at 0–17%.** Expert deaths (28%) come in sudden bursts
+  rather than slow pressure. That means either the expert bot dodges better
+  than people do, or Act II needs authored spikes, such as encirclement waves.
+  The next round should look at both.
+- **TEMPEST is at 28%,** just under the band.
+- **The pilot gate is `warnOnly`** until all five pilots are measured on
+  32 seeds.

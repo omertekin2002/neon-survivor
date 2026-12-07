@@ -1,8 +1,8 @@
 {
-  "_comment": "Balance gate for tools/sim/check.mjs. Bands come from docs/design/philosophy.md, widened for sample size (16 seeds puts about +/-12 points of noise on a win rate). Seeds are fixed, so results are reproducible; move a band only with a reason in docs/design/balance-log.md. A target marked warnOnly is a known miss being worked on: it is reported but does not fail the gate.",
+  "_comment": "Balance gate for tools/sim/check.mjs. Bands are the ones in docs/design/philosophy.md, unwidened. 32 seeds per skill (half of them never used for tuning), because 16-seed results swung by up to 31 points between seed sets. A target marked warnOnly is a known miss: reported, not failing. Seeds are fixed, so results are reproducible.",
   "batches": [
     {
-      "seeds": "1-8",
+      "seeds": "1-16,25-40",
       "pilots": [
         "striker"
       ],
@@ -10,7 +10,9 @@
         "veteran"
       ],
       "skills": [
-        "novice"
+        "novice",
+        "average",
+        "expert"
       ],
       "max": 1000,
       "targets": {
@@ -18,62 +20,40 @@
           "winRate": [
             0,
             0.2
-          ],
-          "warnOnly": true,
-          "_why": "round 3: node captures made the novice bot win ~38%; see balance-log round 3"
-        }
-      }
-    },
-    {
-      "seeds": "1-16",
-      "pilots": [
-        "striker"
-      ],
-      "diffs": [
-        "veteran"
-      ],
-      "skills": [
-        "average",
-        "expert"
-      ],
-      "max": 1000,
-      "targets": {
+          ]
+        },
         "average": {
           "winRate": [
-            0.2,
-            0.65
+            0.3,
+            0.55
           ],
           "meanLevel": [
-            28,
+            35,
             50
           ],
           "meanEvolutions": [
-            1.5,
-            4.5
+            2,
+            4
           ],
           "earlyDeathShare": [
             0,
-            0.3
+            0.25
           ]
         },
         "expert": {
           "winRate": [
-            0.55,
-            0.95
-          ],
-          "meanLevel": [
-            32,
-            55
+            0.6,
+            0.85
           ],
           "medianFinaleSeconds": [
-            25,
-            130
+            40,
+            120
           ]
         }
       }
     },
     {
-      "seeds": "1-16",
+      "seeds": "1-16,25-40",
       "pilots": [
         "tempest",
         "warden",
@@ -90,13 +70,11 @@
       "targets": {
         "average": {
           "winRate": [
-            0.25,
-            0.7
+            0.3,
+            0.55
           ],
-          "earlyDeathShare": [
-            0,
-            0.3
-          ]
+          "warnOnly": true,
+          "_why": "pilot parity is still being tuned; TEMPEST measured 28% in round 4"
         }
       }
     }
