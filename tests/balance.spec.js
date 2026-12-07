@@ -153,3 +153,28 @@ test('hits that add up to a fifth of the hull within a second buy a grace window
   expect(r.small).toBeCloseTo(0.55, 5);
   expect(r.burst).toBeGreaterThanOrEqual(1.0);
 });
+
+test('Endless keeps the rings coming after the finale', async ({ page }) => {
+  await startRun(page, { seed: 5 });
+  const warned = await page.evaluate(() => {
+    const t = window.__neon_test;
+    // win the run: destroy the Architect, then continue into Endless
+    t.setElapsed(725); t.setSpawnClock(725);
+    window.advanceTime(100);                      // the finale spawns the Architect
+    const arch = t.world().boss;
+    arch.phaseGate = 0; arch.phases = []; t.hitEnemy(arch, 1e12);
+    for (let i = 0; i < 100 && t.world().state !== 'gameover'; i++) window.advanceTime(100);
+    if (t.continueRun() !== 'playing') return 'no endless';
+    t.setElapsed(800); t.setSpawnClock(800);
+    for (let i = 0; i < 900; i++) {
+      t.setHealth(Infinity);
+      window.advanceTime(100);
+      const w = t.world();
+      if (w.state === 'levelup') t.pick(0);
+      if (w.boss && !w.boss.isFinal) { w.boss.phaseGate = 0; w.boss.phases = []; t.hitEnemy(w.boss, 1e12); }
+      if (w.waveStats.warned > 0) return true;
+    }
+    return false;
+  });
+  expect(warned).toBe(true);
+});

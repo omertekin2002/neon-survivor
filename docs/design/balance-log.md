@@ -537,7 +537,7 @@ the final gate run (`node tools/sim/check.mjs --out tools/sim/out/gate7.json`).
 The middle column has changes 1–3 only.
 
 ```
-node tools/sim/run.mjs --seeds 1-16,25-40 --skills average,expert --max 1000 --out tools/sim/out/r7.json
+node tools/sim/run.mjs --seeds 1-16,25-40 --skills average,expert --max 1000 --out tools/sim/out/r7b.json   # the "1–3 only" column; run on the final code for round 7
 ```
 
 | Average bot | Round 6 | 1–3 only | Round 7 |
@@ -582,8 +582,20 @@ deaths.
 
 **Tried and reverted.** Cutting the boss-kill heal from 25% to 12% didn't
 raise expert tension (7–14%, against 10–20% with changes 1–3 only). It pushed
-average-bot deaths into the opening instead: 9 of 19 deaths came before 3:30.
+average-bot deaths into the opening instead: 8 of 19 deaths came before 3:30.
 The heal protects weaker players more than strong ones, so it stays.
+
+**Audit** (independent read of the diff and the numbers):
+
+- Endless never fired rings. The wave clock stopped at the 11:00 lockout
+  even in Endless, contradicting round 6's "waves return in Endless". Fixed.
+  Only Endless is affected, so the gate numbers stand.
+- A boss killed before 3:00 schedules a ring that counts down only after
+  3:00, so the first ring can come later than "soon after 3:00". This is
+  timing, not a hang. It's left as is, because fixing it would change every
+  seeded run.
+- The "8 of 19" figure for the heal cut was first written as 9 of 19.
+  Corrected.
 
 **Open.**
 

@@ -3728,7 +3728,8 @@ function updateWave(dt, bossFight){
   if (elapsed < WAVE_FROM || (finalSpawned && !endless)) { wave = null; return; }
   if (!wave){
     if (waveTimer <= 0) waveTimer = rand(50, 70) * 0.5;   // first wave soon after 3:00
-    if (bossFight || elapsed > FINAL_LOCKOUT) return;
+    // Endless runs past the lockout for good, and gets its rings back (round 7 audit)
+    if (bossFight || (elapsed > FINAL_LOCKOUT && !endless)) return;
     waveTimer -= dt;
     if (waveTimer <= 0){
       // the centre is fixed when the warning starts, so the 2.2 s are yours to use
