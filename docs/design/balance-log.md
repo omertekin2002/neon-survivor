@@ -536,28 +536,31 @@ node tools/sim/run.mjs --seeds 1-16,25-40 --skills average,expert --max 1000 --o
 | Rings broken | 1.7 | 2.4 | 2.2 | 2.5 |
 | Winners' evolutions | 3.8 | 3.5 | 4.7 | 3.3 |
 | Winners' level | 46 | 46 | 46 | 45 |
-| Tension, minutes 5–11 | 15–44% | 10–29% | 0–13% | 3–20% |
+| Tension, minutes 5–11 | 15–44% | 0–26% | 0–13% | 10–20% |
 | One-shot deaths | 0 | 0 | 0 | 0 |
 
 - Winners now finish 3.3–3.5 evolutions, inside the 2–4 target.
-- Expert tension is about 4–20% from minute 5 to minute 11, up from mostly
-  0–13%. It's no longer flat. Expert win rate holds at 75%.
+- Expert tension is 10–20% in every minute from 5 to 11, up from 0–13%
+  with a dead minute at 7. Expert win rate holds at 75%.
 - Average win rate rose from 31% to 41%. Fewer evolutions didn't make runs
   harder for the average bot. More rings meant more ring rewards (2.4 broken
   per run, each paying a powerup), and the bosses spaced out by rings give
   more time to recover. 41% sits in the middle of the 30–55% band.
-- Average-bot tension dips to 10–12% in minutes 7, 9 and 10, just under the
-  15% floor. Watch this next round.
+- Average-bot tension regressed late in the mid-game. Minutes 7 and 9 dip to
+  10–12%, and minute 10 (10:00–11:00) is 0% across 17 live runs. The two
+  other configurations tried this round also showed a low minute 10 (7% and
+  6%), so this is a real dip, not noise. It's the first target for round 8.
 - The average bot misses about one ring in six.
 
 **Tried and reverted.** Cutting the boss-kill heal from 25% to 12% (round 7c)
-didn't raise expert tension (7–14%, down from 3–20%). It pushed average-bot
+didn't raise expert tension (7–14%, against 10–20% without the cut). It pushed average-bot
 deaths into the opening instead: 9 of 19 deaths came before 3:30. The heal
 protects weaker players more than strong ones, so it stays.
 
 **Open.**
 
-- Average-bot tension dips just under 15% in a few mid-game minutes.
+- Average-bot minute 10 is a dead zone again (0%). Minutes 7 and 9 are just
+  under the 15% floor.
 - Expert tension is up, but still below average-bot tension. The expert bot
   dodges far better than any person. A real expert's tension is probably
   higher than this, so don't chase this number further with the bot alone.
