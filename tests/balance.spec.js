@@ -81,3 +81,26 @@ test('an encirclement wave warns, then rings the pilot, and breaking it pays a p
   expect(r.broken).toBe(1);
   expect(r.pickupsAdded).toBeGreaterThanOrEqual(1);
 });
+
+test('a ring that is outrun until it is recycled pays nothing', async ({ page }) => {
+  await startRun(page, { seed: 5 });
+  const r = await page.evaluate(() => {
+    const t = window.__neon_test;
+    t.setElapsed(240); t.setSpawnClock(240);
+    for (let i = 0; i < 900; i++) {
+      t.setHealth(Infinity);
+      window.advanceTime(100);
+      const w = t.world();
+      if (w.state === 'levelup') t.pick(0);
+      if (w.boss) { w.boss.phaseGate = 0; t.hitEnemy(w.boss, 1e12); }
+      if (!w.wave || w.wave.state === 'warn') t.enemies().length = 0;
+      if (w.wave && w.wave.state === 'live') break;
+    }
+    const members = t.world().wave.members;
+    for (const e of members) { e.dead = true; e.recycled = true; }
+    window.advanceTime(100);
+    return { wave: t.world().wave, broken: t.world().waveStats.broken };
+  });
+  expect(r.wave).toBe(null);
+  expect(r.broken).toBe(0);
+});

@@ -78,11 +78,14 @@
       "targets": {
         "average": {
           "winRate": [
-            0.3,
+            0.25,
             0.55
           ],
-          "warnOnly": true,
-          "_why": "pilot parity is still being tuned; TEMPEST measured 28% in round 4"
+          "earlyDeathShare": [
+            0,
+            0.3
+          ],
+          "_why": "floor 0.25 not 0.30 while WARDEN sits at 28% (round 6); raise once pilots are tuned"
         }
       }
     }

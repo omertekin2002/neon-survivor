@@ -434,3 +434,64 @@ under 15% in most minutes.
 - Expert winners still finish 4.8 evolutions.
 - Only about 2–3 waves fire per run, because bosses occupy much of Act II.
 - The other four pilots haven't been re-measured this round (see the audit).
+
+**Independent audit, round 5.**
+
+- **Pilots on the shipped code, 32 seeds, average bot:** TEMPEST 22%, WARDEN
+  34%, REAPER 50%, ECHO 13%. ECHO also had three Architect stalls.
+- **The full-field guard changed three of 16 replayed runs.**
+- **Waves didn't read as an event:**
+  - At 470 px the ring sat past the edge of a 720 px-tall view.
+  - The ring followed the pilot during the warning, so the warning couldn't
+    be acted on.
+  - The warning toast got queued behind other toasts.
+  - Ring members looked like the rest of the crowd.
+  - Outrunning a ring until it was recycled still paid out.
+
+## Round 6: waves you can read, pilots in one band
+
+**Wave fixes.**
+
+- The ring radius is 42% of the view's shorter side, clamped to 230–380 px. At
+  720p that's about 300 px.
+- The centre is fixed when the warning starts.
+- The warning clears the toast queue and shows at once.
+- Ring members carry a yellow pip, the objective colour.
+- A ring only pays out if you cut it down. Recycled members void the reward.
+- If the field leaves room for less than half the ring, the wave is cancelled.
+- Waves are cleared when the finale starts and return in Endless.
+- Two tests cover this: reward on a broken ring, and no reward on a recycled one.
+
+**Pilot parity.** ECHO damage goes from 9.5 to 11.5, and TEMPEST damage from
+6.4 to 7.4.
+
+**Results** (VETERAN, 32 seeds, 1–16 and 25–40):
+
+| Average bot | Round 5 | Round 6 |
+|---|---|---|
+| STRIKER | 38% | 31% |
+| TEMPEST | 22% | 31% |
+| WARDEN | 34% | 28% |
+| REAPER | 50% | 41% |
+| ECHO | 13% | 34% |
+
+The pilot spread narrowed from 37 points (13–50%) to 13 points (28–41%).
+
+| STRIKER | Round 6 |
+|---|---|
+| novice | 6% |
+| average | 31% |
+| expert | 75% |
+
+- Every skill level is inside its band, and the skill gap is wide: 6% → 31% → 75%.
+- No one-shot deaths and no finale timeouts at expert.
+- Average-bot tension stays at 15–45% through minutes 3–12 for every pilot,
+  with occasional single-minute dips.
+
+**Open.**
+
+- WARDEN sits just under the band at 28%. The smaller ring made waves harder,
+  so the overall average is now at the low edge (about 33%).
+- Expert tension is still 0–13% in most minutes.
+- Winners finish 4–5 evolutions, above the 2–4 target.
+- Only 1.2–2.8 waves fire per run, because boss fights pause the wave clock.

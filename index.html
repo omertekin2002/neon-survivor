@@ -2351,7 +2351,9 @@ const CLASSES = [
     // whose whole identity is starting with three rounds
     // 84 -> 96 hull (round 3): half of simulated TEMPEST deaths came before 3:05,
     // when one capped hit was a third of the hull. Still the most fragile pilot.
-    stats:{ maxHealth:96, speed:254, damage:6.4, fireRate:2.8, projectileCount:3, projectileSpeed:520,
+    // 6.4 -> 7.4 damage (round 6): 22% wins on 32 seeds with the hull and armour
+    // fixes in; the early cliff is gone, so the gap is now damage.
+    stats:{ maxHealth:96, speed:254, damage:7.4, fireRate:2.8, projectileCount:3, projectileSpeed:520,
             critChance:0.05, critMult:2, pierce:0, dashCharges:3 },
     // 10% armour (round 4): hull alone did not fix the 2:00-3:40 cliff, where half
     // of simulated TEMPEST deaths happened; armour scales with everything after.
@@ -2391,7 +2393,9 @@ const CLASSES = [
     id:'echo', name:'ECHO', role:'PHASE DUELIST', icon:'⟡', color:'#7fd3ff', shape:'oct',
     perk:'Four dashes, a lethal phase blade, and Surge that lasts twice as long and hits harder.',
     unlock:{ key:'ns_unlock_echo', how:'Purge the grid — destroy THE ARCHITECT' },
-    stats:{ maxHealth:104, speed:248, damage:9.5, fireRate:2.2, projectileCount:1, projectileSpeed:600,
+    // 9.5 -> 11.5 damage (round 6): average-bot ECHO won 13% on 32 seeds and
+    // stalled three Architect fights for want of damage.
+    stats:{ maxHealth:104, speed:248, damage:11.5, fireRate:2.2, projectileCount:1, projectileSpeed:600,
             critChance:0.10, critMult:2.4, pierce:0, dashCharges:4 },
     init(p){
       p.dash.cd = 1.45; p.dash.dmg = 48;
@@ -3684,24 +3688,31 @@ const ELITE_RATE_CAP = 0.18;
    either burn a hole and break out or get pinned. Breaking the ring fast pays a
    powerup, so it is something to go for, not just something to survive.
    Waves start at 4:00, come every 50-70 s while no boss is up, and grow with time. */
-const WAVE_FROM = 240, WAVE_WARN = 2.2, WAVE_R = 470, WAVE_CLEAR_T = 22;
+const WAVE_FROM = 240, WAVE_WARN = 2.2, WAVE_CLEAR_T = 22;
+/* The ring has to be ON SCREEN to be a decision: at 470 px it sat past the edge
+   of a 720 px-tall view (round 5 audit). It closes at 42% of the shorter side,
+   clamped so a phone still gets room to move. */
+const waveRadius = () => clamp(0.42 * Math.min(W, H), 230, 380);
 let wave = null, waveTimer = 0, waveStats = { spawned:0, broken:0 };
 function waveSize(t){ return Math.round(clamp(12 + (t - WAVE_FROM)/25, 12, 30) * DIFF.spawn); }
 function updateWave(dt, bossFight){
-  if (elapsed < WAVE_FROM || finalSpawned) { if (wave && wave.state === 'warn') wave = null; return; }
+  // the finale owns the arena; Endless gets waves back
+  if (elapsed < WAVE_FROM || (finalSpawned && !endless)) { wave = null; return; }
   if (!wave){
     if (waveTimer <= 0) waveTimer = rand(50, 70) * 0.5;   // first wave soon after 4:00
     if (bossFight || elapsed > FINAL_LOCKOUT) return;
     waveTimer -= dt;
     if (waveTimer <= 0){
-      wave = { state:'warn', t:WAVE_WARN, members:[], cx:player.x, cy:player.y, age:0 };
+      // the centre is fixed when the warning starts, so the 2.2 s are yours to use
+      wave = { state:'warn', t:WAVE_WARN, members:[], cx:player.x, cy:player.y, r:waveRadius(), age:0 };
       Audio_.warn();
-      showToast('ENCIRCLEMENT: a ring is closing. Burn a hole and break out', 1);
+      // a queued toast arrived after the ring had already closed: this one cuts in
+      clearToasts();
+      showToast('ENCIRCLEMENT: a ring is closing. Burn a hole and break out', 2);
     }
     return;
   }
   if (wave.state === 'warn'){
-    wave.cx = player.x; wave.cy = player.y;
     wave.t -= dt;
     if (wave.t <= 0){
       const n = waveSize(elapsed);
@@ -3709,12 +3720,13 @@ function updateWave(dt, bossFight){
       const off = rand(0, TAU), elite = elapsed > 360 ? (simRandom()*n)|0 : -1;
       for (let i=0;i<n;i++){
         const a = off + TAU*i/n + rand(-0.06, 0.06);
-        const e = spawnEnemy(pick(pool), { pos:{ x:wave.cx + Math.cos(a)*WAVE_R, y:wave.cy + Math.sin(a)*WAVE_R },
+        const e = spawnEnemy(pick(pool), { pos:{ x:wave.cx + Math.cos(a)*wave.r, y:wave.cy + Math.sin(a)*wave.r },
                                            elite: i === elite ? true : undefined });
-        if (e) wave.members.push(e);
+        if (e){ e.ringMember = true; wave.members.push(e); }
       }
       // a full field (MAX_ENEMIES) can leave no room for the ring: no ring, no reward
-      if (!wave.members.length){ wave = null; waveTimer = rand(50, 70); return; }
+      // a nearly full field leaves no room for a real ring: no ring, no reward
+      if (wave.members.length < Math.ceil(n/2)){ wave = null; waveTimer = rand(50, 70); return; }
       wave.state = 'live'; wave.age = 0;
       waveStats.spawned++;
     }
@@ -3723,9 +3735,15 @@ function updateWave(dt, bossFight){
   // live: broken when every member is down; expires if dragged out
   wave.age += dt;
   let left = 0;
-  for (let i=0;i<wave.members.length;i++) if (!wave.members[i].dead) left++;
+  let fled = false;
+  for (let i=0;i<wave.members.length;i++){
+    const m = wave.members[i];
+    if (!m.dead) left++;
+    else if (m.recycled) fled = true;
+  }
   if (left === 0){
-    if (wave.age <= WAVE_CLEAR_T){
+    // only a ring you cut down counts: outrunning it until it is recycled does not
+    if (wave.age <= WAVE_CLEAR_T && !fled){
       waveStats.broken++;
       spawnText(player.x, player.y-46, 'RING BROKEN', '#f9e838', 22, 1.5);
       Audio_.powerup();
@@ -5124,7 +5142,7 @@ function updateEnemies(dt){
     if (!e.boss && !e.elite && !inView(e.x,e.y,320)
         && dist2(e.x,e.y,player.x,player.y) > 1650*1650){
       e.farT += dt;
-      if (e.farT > 9){ e.dead = true; continue; }
+      if (e.farT > 9){ e.dead = true; e.recycled = true; continue; }
     } else e.farT = 0;
 
     if (e.burn > 0){
@@ -6200,7 +6218,7 @@ function drawWaveWarning(){
   ctx.lineWidth = 3;
   ctx.setLineDash([14, 10]);
   ctx.beginPath();
-  ctx.arc(wave.cx, wave.cy, WAVE_R + (1 - k) * 120, 0, TAU);
+  ctx.arc(wave.cx, wave.cy, wave.r + (1 - k) * 90, 0, TAU);
   ctx.stroke();
   ctx.restore();
 }
@@ -6605,6 +6623,15 @@ function render(){
     drawGlow(e.x, e.y, e.radius, e.color, 1, e.shape);
     if (e.hitFlash > 0) drawGlow(e.x, e.y, e.radius, '#ffffff', clamp(e.hitFlash/0.09,0,1)*0.6, e.shape);
 
+    // ring member: a yellow pip, the objective colour, so the ring reads as one
+    // target among the crowd
+    if (e.ringMember){
+      ctx.save();
+      ctx.fillStyle = '#f9e838';
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.arc(e.x, e.y - e.radius - 7, 3.2, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
     // tethered: three rotating shield plates in the conduit's magenta, solid
     // where the elite ring is dashed, so the two never read as the same word
     if (isLinked(e)){
