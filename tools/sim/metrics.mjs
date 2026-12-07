@@ -64,6 +64,11 @@ export function summarize(results) {
       finaleSeconds: wins.map(r => Math.round(r.winTime - 720)).sort((a, b) => a - b),
       meanEvolutions: mean(ok.map(r => (r.evolved || []).length)),
       oneShots: ok.filter(r => r.oneShot).length,
+      // the build a winner actually finished with (deaths drag plain means down)
+      winnerLevelMedian: q(wins.map(r => r.level), 0.5),
+      winnerEvolutions: mean(wins.map(r => (r.evolved || []).length)),
+      wavesPerRun: mean(ok.map(r => (r.waves && r.waves.spawned) || 0)),
+      wavesBroken: mean(ok.map(r => (r.waves && r.waves.broken) || 0)),
     };
   }
   return out;
@@ -80,6 +85,7 @@ export function formatSummary(summary) {
     lines.push(`  tension/min  ${s.tensionByMinute.map(v => v == null ? ' - ' : String(Math.round(v * 100)).padStart(3)).join(' ')}`);
     lines.push(`  med minHP    ${s.medianMinHpByMinute.map(v => v == null ? ' - ' : String(Math.round(v * 100)).padStart(3)).join(' ')}`);
     lines.push(`  alive        ${s.aliveByMinute.map(v => String(v).padStart(3)).join(' ')}`);
+    lines.push(`  winners: median level ${s.winnerLevelMedian ?? '-'}, evolutions ${s.winnerEvolutions?.toFixed(1) ?? '-'}  waves ${s.wavesPerRun?.toFixed(1)} (broken ${s.wavesBroken?.toFixed(1)})`);
     lines.push(`  one-shot deaths ${s.oneShots}  evolutions ${s.meanEvolutions?.toFixed(1)}  finale fight (s) ${s.finaleSeconds.join(' ') || '-'}`);
     lines.push(`  deaths at    ${s.deathTimes.map(fmtT).join(' ') || '-'}`);
     lines.push(`  causes       ${Object.entries(s.causes).map(([c, n]) => c + '×' + n).join(', ') || '-'}`);

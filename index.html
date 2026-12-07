@@ -3676,6 +3676,68 @@ const bossSpawnCut = t => 2.8 - 1.3 * smoothstep(240, 420, t);
 
 const ELITE_RATE_CAP = 0.18;
 
+/* ENCIRCLEMENT. Even with the field tuned, Act II pressure was a trickle: a
+   settled build met bodies one or two at a time and strong pilots cruised at full
+   hull (tools/sim rounds 2-4: expert tension 0-17%). Bigger numbers only pushed
+   every hit to HIT_CAP. What the game lacked was an EVENT between bosses that
+   asks a question: a telegraphed ring of melee bodies closes on you, and you
+   either burn a hole and break out or get pinned. Breaking the ring fast pays a
+   powerup, so it is something to go for, not just something to survive.
+   Waves start at 4:00, come every 50-70 s while no boss is up, and grow with time. */
+const WAVE_FROM = 240, WAVE_WARN = 2.2, WAVE_R = 470, WAVE_CLEAR_T = 22;
+let wave = null, waveTimer = 0, waveStats = { spawned:0, broken:0 };
+function waveSize(t){ return Math.round(clamp(12 + (t - WAVE_FROM)/25, 12, 30) * DIFF.spawn); }
+function updateWave(dt, bossFight){
+  if (elapsed < WAVE_FROM || finalSpawned) { if (wave && wave.state === 'warn') wave = null; return; }
+  if (!wave){
+    if (waveTimer <= 0) waveTimer = rand(50, 70) * 0.5;   // first wave soon after 4:00
+    if (bossFight || elapsed > FINAL_LOCKOUT) return;
+    waveTimer -= dt;
+    if (waveTimer <= 0){
+      wave = { state:'warn', t:WAVE_WARN, members:[], cx:player.x, cy:player.y, age:0 };
+      Audio_.warn();
+      showToast('ENCIRCLEMENT: a ring is closing. Burn a hole and break out', 1);
+    }
+    return;
+  }
+  if (wave.state === 'warn'){
+    wave.cx = player.x; wave.cy = player.y;
+    wave.t -= dt;
+    if (wave.t <= 0){
+      const n = waveSize(elapsed);
+      const pool = availableTypes(spawnClock).filter(k => k === 'grunt' || k === 'runner' || k === 'brute' || k === 'splitter');
+      const off = rand(0, TAU), elite = elapsed > 360 ? (simRandom()*n)|0 : -1;
+      for (let i=0;i<n;i++){
+        const a = off + TAU*i/n + rand(-0.06, 0.06);
+        const e = spawnEnemy(pick(pool), { pos:{ x:wave.cx + Math.cos(a)*WAVE_R, y:wave.cy + Math.sin(a)*WAVE_R },
+                                           elite: i === elite ? true : undefined });
+        if (e) wave.members.push(e);
+      }
+      // a full field (MAX_ENEMIES) can leave no room for the ring: no ring, no reward
+      if (!wave.members.length){ wave = null; waveTimer = rand(50, 70); return; }
+      wave.state = 'live'; wave.age = 0;
+      waveStats.spawned++;
+    }
+    return;
+  }
+  // live: broken when every member is down; expires if dragged out
+  wave.age += dt;
+  let left = 0;
+  for (let i=0;i<wave.members.length;i++) if (!wave.members[i].dead) left++;
+  if (left === 0){
+    if (wave.age <= WAVE_CLEAR_T){
+      waveStats.broken++;
+      spawnText(player.x, player.y-46, 'RING BROKEN', '#f9e838', 22, 1.5);
+      Audio_.powerup();
+      spawnPickup(player.x + rand(-60,60), player.y + rand(-60,60));
+      addScore(800);
+    }
+    wave = null; waveTimer = rand(50, 70);
+  } else if (wave.age > 40){
+    wave = null; waveTimer = rand(50, 70);
+  }
+}
+
 function updateSpawning(dt){
   const bossFight = bossAlive && bossRef && !bossRef.dead;
 
@@ -3779,6 +3841,7 @@ function updateSpawning(dt){
   }
 
   updateNode(dt);
+  updateWave(dt, bossFight);
 }
 
 /* ============================= CRATES / PICKUPS / NODES ============================= */
@@ -4664,7 +4727,7 @@ function retaliateBlast(){
    opening is where you learn the systems — and the requirement then climbs fast
    enough that income cannot outrun it, so a run ends around level 40: room for a
    build and two or three evolutions, not for everything. */
-const XP_LATE_START = 10, XP_LATE_K = 0.075, XP_LATE_POW = 1.5;
+const XP_LATE_START = 10, XP_LATE_K = 0.095, XP_LATE_POW = 1.5;
 function xpRequired(level){
   const late = 1 + Math.pow(Math.max(0, level - XP_LATE_START), XP_LATE_POW) * XP_LATE_K;
   return Math.round((5 + level*3.6 + Math.pow(level, 1.62)) * late);
@@ -6127,6 +6190,21 @@ function drawPylons(){
    growing ring while it is arming and harmless, a solid filled disc once it
    bites, and a fade as it dies. Ground you can walk on and ground you cannot
    must never look the same for even a frame. */
+// the closing ring: a dashed circle that tightens and pulses while it warns
+function drawWaveWarning(){
+  if (!wave || wave.state !== 'warn') return;
+  const k = 1 - wave.t / WAVE_WARN;
+  ctx.save();
+  ctx.strokeStyle = '#ff2ea6';
+  ctx.globalAlpha = 0.35 + 0.45 * Math.abs(Math.sin(k * 14));
+  ctx.lineWidth = 3;
+  ctx.setLineDash([14, 10]);
+  ctx.beginPath();
+  ctx.arc(wave.cx, wave.cy, WAVE_R + (1 - k) * 120, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawHazards(){
   if (!hazards.length) return;
   ctx.save();
@@ -6320,6 +6398,7 @@ function render(){
   drawLandmarks();
   drawNode();
   drawHazards();
+  drawWaveWarning();
   drawPylons();
 
   /* ---- crates ---- */
@@ -7136,6 +7215,7 @@ function resetGame(){
   shakeMag = 0; shakeT = 0; shakeAng = 0; hitStop = 0; freezeT = 0; contactGrace = 0; pickupGateT = 0;
   dodgeCount = 0;
   bossSpawnedCount = 0; bossKills = 0; nextBossTime = 55; bossAlive = false; bossRef = null; bossCycle = {};
+  wave = null; waveTimer = 0; waveStats = { spawned:0, broken:0 };
   nodesHeld = 0; node = null; nodeTimer = 26;
   overloadCount = 0; damageDealt = 0;
   spawnTimer = 0.8; pendingLevelUps = 0; crateSpawnTimer = 14;
@@ -8005,7 +8085,8 @@ if (manualClock){
                    boss:bossRef && !bossRef.dead ? bossRef : null, finalSpawned, wonRun, endless,
                    deathCause, damageDealt, pendingLevelUps, player, enemies, hazards, pylons, pickups,
                    crates, node, ebullets:EBULLETS.items, gems:GEMS.items, maxEnemies:MAX_ENEMIES,
-                   pressure:pressureSmooth, worldW:WORLD_W, worldH:WORLD_H }),
+                   pressure:pressureSmooth, worldW:WORLD_W, worldH:WORLD_H,
+                   wave, waveStats:{ ...waveStats } }),
     pick:idx => { cardsWrap._locked = false; pickCard(idx); return state; },
     skip:() => { cardsWrap._locked = false; skipLevelUp(); return state; },
     reroll:() => { doReroll(); return state; },

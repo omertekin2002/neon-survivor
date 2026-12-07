@@ -38,6 +38,10 @@
           "earlyDeathShare": [
             0,
             0.25
+          ],
+          "winnerLevelMedian": [
+            35,
+            50
           ]
         },
         "expert": {
@@ -48,6 +52,10 @@
           "medianFinaleSeconds": [
             40,
             120
+          ],
+          "winnerLevelMedian": [
+            35,
+            50
           ]
         }
       }

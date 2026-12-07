@@ -51,3 +51,33 @@ test('the Architect takes rising damage once its meltdown starts, so the finale 
   expect(dealt.onset).toBeCloseTo(dealt.early, 3);
   expect(dealt.late).toBeCloseTo(dealt.early * 3, 3);
 });
+
+test('an encirclement wave warns, then rings the pilot, and breaking it pays a powerup', async ({ page }) => {
+  await startRun(page, { seed: 5 });
+  const r = await page.evaluate(() => {
+    const t = window.__neon_test;
+    t.setElapsed(240); t.setSpawnClock(240);
+    // keep the field thin so the ring has room and is still standing when checked
+    for (const e of t.enemies()) e.dead = true;
+    let warned = false, ring = 0;
+    for (let i = 0; i < 900 && !ring; i++) {
+      t.setHealth(Infinity);
+      window.advanceTime(100);
+      const w = t.world();
+      if (w.state === 'levelup') t.pick(0);
+      if (w.boss) { w.boss.phaseGate = 0; t.hitEnemy(w.boss, 1e12); }
+      if (!w.wave || w.wave.state === 'warn') t.enemies().length = 0;
+      if (w.wave && w.wave.state === 'warn') warned = true;
+      if (w.wave && w.wave.state === 'live') ring = w.wave.members.length;
+    }
+    const w = t.world();
+    const before = w.pickups.length, members = w.wave.members;
+    for (const e of members) if (!e.dead) t.hitEnemy(e, 1e12);
+    window.advanceTime(100);
+    return { warned, ring, broken: t.world().waveStats.broken, pickupsAdded: t.world().pickups.length - before };
+  });
+  expect(r.warned).toBe(true);
+  expect(r.ring).toBeGreaterThanOrEqual(12);
+  expect(r.broken).toBe(1);
+  expect(r.pickupsAdded).toBeGreaterThanOrEqual(1);
+});

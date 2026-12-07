@@ -124,7 +124,7 @@ export async function playRun(page, job, opts) {
       hpFrac: p.health / p.maxHealth, maxHp: p.maxHealth, up: p.up, evolved: Object.keys(p.evolved),
       dps: window.__neon_test.estimate().dps,
       damageTaken: L.damageTaken, hits: L.hits, dashes: L.dashes, ults: L.ults,
-      pickups: L.pickups, bossSeconds: L.bossSeconds,
+      pickups: L.pickups, bossSeconds: L.bossSeconds, waves: w.waveStats,
       lowHpSeconds: L.lowHpSeconds, critSeconds: L.critSeconds, minHpFrac: L.minHpFrac,
       samples: L.samples,
     };

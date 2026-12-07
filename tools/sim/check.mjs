@@ -48,6 +48,8 @@ for (const batch of targets.batches) {
     if (t.winRate) check('winRate', s.winRate, t.winRate);
     if (t.meanLevel) check('meanLevel', s.meanLevel, t.meanLevel);
     if (t.meanEvolutions) check('meanEvolutions', s.meanEvolutions, t.meanEvolutions);
+    if (t.winnerLevelMedian) check('winnerLevelMedian', s.winnerLevelMedian, t.winnerLevelMedian);
+    if (t.winnerEvolutions) check('winnerEvolutions', s.winnerEvolutions, t.winnerEvolutions);
     if (t.medianFinaleSeconds && s.finaleSeconds.length) {
       const f = s.finaleSeconds[Math.floor(s.finaleSeconds.length / 2)];
       check('medianFinaleSeconds', f, t.medianFinaleSeconds);

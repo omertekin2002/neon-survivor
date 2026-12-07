@@ -378,3 +378,59 @@ Round 5 plan:
 2. Winners' level held to 40–45, and gated on winners.
 3. ECHO's early cliff.
 4. Restore a real pilot gate.
+
+## Round 5: an event between bosses, not bigger numbers
+
+**Problem.** Rounds 2–4 tuned numbers. Pressure in Act II still arrived as a
+trickle, and the expert bot sat at 0–17% tension. Raising late damage only
+pushed every hit to `HIT_CAP`.
+
+**Change: encirclement waves** (`updateWave`).
+
+- Waves start at 4:00 and come every 50–70 s while no boss is up. They stop
+  once the finale nears.
+- A dashed ring tightens around the pilot for 2.2 s as a warning. Then a ring
+  of 12–30 melee bodies (grunt, runner, brute, splitter) spawns at 470 px. From
+  6:00 one of them is an elite.
+- Kill the whole ring within 22 s and you get "RING BROKEN": a powerup that
+  skips the drop cooldown.
+
+It's a question with a skill answer: burn a hole and break out, or get pinned.
+It also adds a reward to chase in every minute between bosses.
+
+Also in this round:
+
+- `XP_LATE_K` goes from 0.075 to 0.095.
+- The sim reports winners' median level and evolutions, and waves spawned and
+  broken. The gate checks winners' level.
+
+**Results** (VETERAN, STRIKER, 32 seeds: 1–16 and 25–40):
+
+| | Round 4 | Round 5 | Target |
+|---|---|---|---|
+| novice win | 3% | 0% | 0–20% |
+| average win | 41% | 38% | 30–55% |
+| expert win | 69% | 66% | 60–85% |
+| winners' median level (average / expert) | ~46–49 | 44 / 47 | 35–50 |
+| winners' evolutions (average / expert) | ~4.7 | 3.7 / 4.8 | 2–4 |
+| waves per run (broken), average bot | n/a | 2.4 (2.1) | |
+| one-shot deaths | 0 | 0 | 0 |
+
+Tension per minute (minutes 3–14):
+
+```
+average  r4: 16 20 27 17 17 19 10 20 22  7 20 33
+average  r5: 16 24 21 28 21 33 26 29 27 23 22 25
+expert   r4:  3  6  0  0 17  8  8  4  4  0  4  0
+expert   r5:  6  6 10 10  7 11 15  8 17  9  8 33
+```
+
+For the first time, the average bot is under pressure in every minute from
+3:00 to the end, with no dead zone. Expert tension roughly doubled but is still
+under 15% in most minutes.
+
+**Open.**
+
+- Expert winners still finish 4.8 evolutions.
+- Only about 2–3 waves fire per run, because bosses occupy much of Act II.
+- The other four pilots haven't been re-measured this round (see the audit).
