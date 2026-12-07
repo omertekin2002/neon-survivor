@@ -138,3 +138,18 @@ test('every boss kill schedules the next ring inside the gap before the next bos
   expect(r.timer).toBeGreaterThanOrEqual(0.35 * r.gap - 1e-6);
   expect(r.timer).toBeLessThanOrEqual(0.5 * r.gap + 1e-6);
 });
+
+test('hits that add up to a fifth of the hull within a second buy a grace window', async ({ page }) => {
+  await startRun(page, { seed: 3 });
+  const r = await page.evaluate(() => {
+    const t = window.__neon_test;
+    t.hitPlayer(10);                              // 9% of 110: an ordinary hit
+    const small = t.player().invT;
+    window.advanceTime(100);
+    t.hitPlayer(15);                              // 25 in under a second: past 22, a burst
+    const burst = t.player().invT;
+    return { small, burst };
+  });
+  expect(r.small).toBeCloseTo(0.55, 5);
+  expect(r.burst).toBeGreaterThanOrEqual(1.0);
+});

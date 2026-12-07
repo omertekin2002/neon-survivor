@@ -4656,6 +4656,31 @@ let contactGrace = 0;
    (round 1 audit). Now hull above the reference is extra hits survived, and
    armour applies after the cap, so both defensive lines keep their value. */
 const HIT_CAP = 0.4;
+/* Burst guard (round 7). HIT_CAP stops one hit from killing you, but a burst
+   of hits could still: a novice caught by a closing ring at 5:57 went from 70%
+   hull to dead in 0.9 s, through a shooter round, two swarm contacts and a
+   bomber (sim seed 31). Once the hits in the last second add up to a fifth of
+   your hull, you get a grace window before anything else lands. With the cap
+   that means no burst can take you from above 60% hull to zero: 20% plus one
+   capped 40% hit at most. After the grace, you have had time to dash. */
+const BURST_WINDOW = 1.0, BURST_LIMIT = 0.2, BURST_GRACE = 1.0;
+let burstHits = [], hitLog = [];
+function noteHit(amount, src, kind){
+  burstHits.push(elapsed, amount);
+  while (burstHits.length && elapsed - burstHits[0] > BURST_WINDOW) burstHits.splice(0, 2);
+  let sum = 0;
+  for (let i=1;i<burstHits.length;i+=2) sum += burstHits[i];
+  if (sum >= BURST_LIMIT * player.maxHealth){
+    player.invT = Math.max(player.invT, BURST_GRACE);
+    contactGrace = Math.max(contactGrace, BURST_GRACE);
+    burstHits.length = 0;
+  }
+  // the last few hits, for the sim's one-shot diagnostics (test client only)
+  if (manualClock){
+    hitLog.push({ t:+elapsed.toFixed(2), dmg:Math.round(amount), hp:Math.round(player.health), src:src || '', kind:kind === true ? 'raw' : (kind || 'hit') });
+    if (hitLog.length > 8) hitLog.shift();
+  }
+}
 const refHull = () => player.baseHull * (1 + elapsed/300);
 function mitigateHit(amount){
   return Math.min(amount, HIT_CAP * Math.min(player.maxHealth, refHull())) * (1 - player.armor);
@@ -4682,6 +4707,7 @@ function contactDamage(amount, sx, sy, src){
   amount = mitigateHit(amount);
   player.health -= amount;
   taintBossFights();
+  noteHit(amount, src, 'contact');
   player.hitFlashT = 0.13;
   addShake(6);
   comboCount = Math.floor(comboCount * 0.5);
@@ -4715,6 +4741,7 @@ function damagePlayer(amount, ignoreIFrames, sx, sy, src){
   player.health -= amount;
   taintBossFights();
   player.invT = 0.55;
+  noteHit(amount, src, ignoreIFrames);
   player.hitFlashT = 0.15;
   addShake(9);
   hitStop = Math.max(hitStop, 0.055);
@@ -7273,7 +7300,7 @@ function resetGame(){
   shakeMag = 0; shakeT = 0; shakeAng = 0; hitStop = 0; freezeT = 0; contactGrace = 0; pickupGateT = 0;
   dodgeCount = 0;
   bossSpawnedCount = 0; bossKills = 0; nextBossTime = 55; bossAlive = false; bossRef = null; bossCycle = {};
-  wave = null; waveTimer = 0; waveStats = { warned:0, spawned:0, broken:0, cancelled:0 };
+  hitLog = []; burstHits = []; wave = null; waveTimer = 0; waveStats = { warned:0, spawned:0, broken:0, cancelled:0 };
   nodesHeld = 0; node = null; nodeTimer = 26;
   overloadCount = 0; damageDealt = 0;
   spawnTimer = 0.8; pendingLevelUps = 0; crateSpawnTimer = 14;
@@ -8146,7 +8173,7 @@ if (manualClock){
                    deathCause, damageDealt, pendingLevelUps, player, enemies, hazards, pylons, pickups,
                    crates, node, ebullets:EBULLETS.items, gems:GEMS.items, maxEnemies:MAX_ENEMIES,
                    pressure:pressureSmooth, worldW:WORLD_W, worldH:WORLD_H,
-                   wave, waveTimer, nextBossTime, waveStats:{ ...waveStats } }),
+                   wave, waveTimer, nextBossTime, waveStats:{ ...waveStats }, hitLog:hitLog.slice() }),
     pick:idx => { cardsWrap._locked = false; pickCard(idx); return state; },
     skip:() => { cardsWrap._locked = false; skipLevelUp(); return state; },
     reroll:() => { doReroll(); return state; },
