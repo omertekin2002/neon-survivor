@@ -2349,15 +2349,24 @@ const CLASSES = [
     // 6.4 x volleyMult(3) lands back on the 5.4 this was tuned to: the wide-volley
     // falloff is meant to tax Split Shot STACKING, not to quietly nerf the pilot
     // whose whole identity is starting with three rounds
-    stats:{ maxHealth:84, speed:254, damage:6.4, fireRate:2.8, projectileCount:3, projectileSpeed:520,
+    // 84 -> 96 hull (round 3): half of simulated TEMPEST deaths came before 3:05,
+    // when one capped hit was a third of the hull. Still the most fragile pilot.
+    // 6.4 -> 7.4 damage (round 6): 22% wins on 32 seeds with the hull and armour
+    // fixes in; the early cliff is gone, so the gap is now damage.
+    stats:{ maxHealth:96, speed:254, damage:7.4, fireRate:2.8, projectileCount:3, projectileSpeed:520,
             critChance:0.05, critMult:2, pierce:0, dashCharges:3 },
-    init(p){ p.dash.cd = 1.7; p.spreadBase = 0.17; },
+    // 10% armour (round 4): hull alone did not fix the 2:00-3:40 cliff, where half
+    // of simulated TEMPEST deaths happened; armour scales with everything after.
+    init(p){ p.dash.cd = 1.7; p.spreadBase = 0.17; p.armor = 0.10; },
   },
   {
     id:'warden', name:'WARDEN', role:'BRUISER', icon:'⛨', color:'#39ff88', shape:'hex',
     perk:'Opens with an orbital blade, a shield charge and 12% damage resistance.',
     unlock:{ key:'ns_unlock_warden', how:'Reach LEVEL 12 in a single run' },
-    stats:{ maxHealth:158, speed:208, damage:9.5, fireRate:2.0, projectileCount:1, projectileSpeed:520,
+    // Round 3: the gun was 9.5 x 2.0. Simulated WARDENs finished runs with a fifth
+    // of STRIKER's damage and won 19% of runs to STRIKER's 63%: the hull buys
+    // time, but nothing to spend it on. Still the slowest gun in the roster.
+    stats:{ maxHealth:158, speed:208, damage:12.5, fireRate:2.2, projectileCount:1, projectileSpeed:520,
             critChance:0.05, critMult:2, pierce:0, dashCharges:2 },
     init(p){
       p.orbit  = { count:1, dmg:12, radius:76, ang:0, speed:2.2 };
@@ -2384,7 +2393,9 @@ const CLASSES = [
     id:'echo', name:'ECHO', role:'PHASE DUELIST', icon:'⟡', color:'#7fd3ff', shape:'oct',
     perk:'Four dashes, a lethal phase blade, and Surge that lasts twice as long and hits harder.',
     unlock:{ key:'ns_unlock_echo', how:'Purge the grid — destroy THE ARCHITECT' },
-    stats:{ maxHealth:104, speed:248, damage:9.5, fireRate:2.2, projectileCount:1, projectileSpeed:600,
+    // 9.5 -> 11.5 damage (round 6): average-bot ECHO won 13% on 32 seeds and
+    // stalled three Architect fights for want of damage.
+    stats:{ maxHealth:104, speed:248, damage:11.5, fireRate:2.2, projectileCount:1, projectileSpeed:600,
             critChance:0.10, critMult:2.4, pierce:0, dashCharges:4 },
     init(p){
       p.dash.cd = 1.45; p.dash.dmg = 48;
@@ -2526,7 +2537,7 @@ function newPlayer(cls){
     x: WORLD_W/2, y: WORLD_H/2, radius: 14,
     mvx: 0, mvy: 0,
     speed: s.speed,
-    maxHealth: s.maxHealth, health: s.maxHealth,
+    maxHealth: s.maxHealth, health: s.maxHealth, baseHull: s.maxHealth,
     damage: s.damage, fireRate: s.fireRate, fireTimer: 0,
     projectileCount: s.projectileCount, projectileSpeed: s.projectileSpeed,
     pierce: s.pierce, spreadBase: 0.11, bulletSize: 4.5,
@@ -3199,6 +3210,7 @@ const MAX_ENEMIES = 200;
    read as roughly 11x effective HP — long enough that the correct play was to
    walk away. Leaner bodies with the same damage output make them a fight you
    choose to take. */
+const VOLATILE_R = 130;
 const ELITE_MODS = [
   { key:'swift',    name:'SWIFT',    color:'#f9e838', hp:1.9, speed:1.62, dmg:1.0 },
   { key:'armored',  name:'ARMORED',  color:'#8fb6d6', hp:2.5, speed:0.80, dmg:1.15, dr:0.26 },
@@ -3209,14 +3221,30 @@ const ELITE_MODS = [
 /* Slightly steeper early, meaningfully gentler past the six-minute mark. The old
    curve's t^1.9 term ran away hard enough that long runs ended at a wall the
    build could never have out-scaled, rather than on a mistake you could name. */
-const hpScale  = t => (1 + t*0.016 + Math.pow(t/86, 1.85)) * DIFF.hp;
+/* The second half of the runaway: from 1:30 to 5:30 a build's damage grows about
+   15x while this curve grew about 3x, so the time it takes to kill a body fell off
+   a cliff and the field emptied itself on arrival. `HP_LATE` is a smooth step from
+   2:00 to 10:00 that multiplies hulls by up to 5x, holding the ratio of player
+   damage to enemy hull roughly level from the third minute on (tools/sim, round 1). The
+   opening is untouched. Fewer kills also means less XP, so the two curves now pull
+   against each other instead of feeding each other. */
+const HP_LATE = 2.5, HP_LATE_FROM = 200, HP_LATE_TO = 600;
+const smoothstep = (a, b, t) => { const x = clamp((t-a)/(b-a), 0, 1); return x*x*(3-2*x); };
+const hpScale  = t => (1 + t*0.016 + Math.pow(t/86, 1.85)) * (1 + HP_LATE*smoothstep(HP_LATE_FROM, HP_LATE_TO, t)) * DIFF.hp;
 /* Damage has to climb faster than it used to. The player's effective hull grows
    from three directions at once (max HP, armour, and Bulwark compounding on top of
    both), so a curve this shallow meant that from about the four-minute mark
    nothing on the field could meaningfully hurt you. The first two minutes are
    near-identical on purpose — the opening was well paced — and the gap widens from
-   there: roughly +10% at 2:00, +25% at 4:00, +35% by 12:00. */
-const dmgScale = t => (1 + t*0.0058 + Math.pow(t/170, 1.5)) * DIFF.dmg;
+   there: roughly +10% at 2:00, +25% at 4:00, +35% by 12:00 before the round 4
+   ramp below (about double the old curve at 12:00 with it). */
+/* Round 4: from 6:00 on, held-out simulated experts sat at 87-100% hull in every
+   minute (tension 0%). Act III hits now climb an extra 50% by 12:00, which the
+   per-hit cap keeps survivable but no longer ignorable. Known limit (round 4
+   audit): from about 10:30 most hits already sit at HIT_CAP, so past that
+   point this ramp changes little; more hits, not bigger ones, is the next lever. */
+const DMG_LATE = 0.5;
+const dmgScale = t => (1 + t*0.0058 + Math.pow(t/170, 1.5)) * (1 + DMG_LATE*smoothstep(360, 720, t)) * DIFF.dmg;
 /* Speed was capped at +36%, and the comment here used to claim that was enough to
    "catch a boots-stacked player". It was not, and the arithmetic was never close:
    Swift Boots alone is +77%, before Overdrive and Frenzy, so a maxed pilot ran at
@@ -3531,7 +3559,7 @@ function spawnBoss(forceKey){
   // Time already scales boss hulls steeply. A fixed finale index prevents a
   // player who killed routine bosses efficiently from being punished with a
   // dramatically larger Architect than a player who stalled them.
-  const indexScale = isFinal ? 4.25 : 1 + Math.min(idx,9)*0.42;
+  const indexScale = isFinal ? 3.0 : 1 + Math.min(idx,9)*0.42;
   const baseHp  = 340 * hpScale(elapsed)  * indexScale;
   const damageIndex = isFinal ? 4.25 : Math.min(idx,9);
   const baseDmg = 18  * dmgScale(elapsed) * (1 + damageIndex*0.1);
@@ -3635,6 +3663,99 @@ function updatePressure(dt){
 }
 function pressure(){ return pressureSmooth; }
 
+/* Act II used to go quiet. With hulls keeping pace the field no longer empties
+   itself, but from about six minutes a settled build still met only one or two
+   bodies a minute, while sustain refilled the hull between them: simulated
+   pilots spent minutes 6-11 above 85% hull (tools/sim, round 1). The late game
+   now brings more bodies per second, ramping from 4:00 to 11:00, so pressure is
+   a crowd you have to manage rather than a lull before the finale. */
+const DENSITY_LATE = 0.8, DENSITY_FROM = 240, DENSITY_TO = 660;
+const lateDensity = t => 1 + DENSITY_LATE * smoothstep(DENSITY_FROM, DENSITY_TO, t);
+
+/* Bosses used to cut the trickle 2.8x for the whole fight, and from 4:00 a boss
+   is alive about a quarter of the time, which silently cancelled the density
+   ramp. Early bosses still get the quiet arena they are taught in; later ones
+   fight alongside the crowd. */
+const bossSpawnCut = t => 2.8 - 1.3 * smoothstep(240, 420, t);
+
+const ELITE_RATE_CAP = 0.18;
+
+/* ENCIRCLEMENT. Even with the field tuned, Act II pressure was a trickle: a
+   settled build met bodies one or two at a time and strong pilots cruised at full
+   hull (tools/sim rounds 2-4: expert tension 0-17%). Bigger numbers only pushed
+   every hit to HIT_CAP. What the game lacked was an EVENT between bosses that
+   asks a question: a telegraphed ring of melee bodies closes on you, and you
+   either burn a hole and break out or get pinned. Breaking the ring fast pays a
+   powerup, so it is something to go for, not just something to survive.
+   Waves start at 4:00, come every 50-70 s while no boss is up, and grow with time. */
+const WAVE_FROM = 240, WAVE_WARN = 2.2, WAVE_CLEAR_T = 22;
+/* The ring has to be ON SCREEN to be a decision: at 470 px it sat past the edge
+   of a 720 px-tall view (round 5 audit). It closes at 42% of the shorter side,
+   clamped so a phone still gets room to move. */
+const waveRadius = () => clamp(0.42 * Math.min(W, H), 230, 380);
+let wave = null, waveTimer = 0, waveStats = { spawned:0, broken:0 };
+function waveSize(t){ return Math.round(clamp(12 + (t - WAVE_FROM)/25, 12, 30) * DIFF.spawn); }
+function updateWave(dt, bossFight){
+  // the finale owns the arena; Endless gets waves back
+  if (elapsed < WAVE_FROM || (finalSpawned && !endless)) { wave = null; return; }
+  if (!wave){
+    if (waveTimer <= 0) waveTimer = rand(50, 70) * 0.5;   // first wave soon after 4:00
+    if (bossFight || elapsed > FINAL_LOCKOUT) return;
+    waveTimer -= dt;
+    if (waveTimer <= 0){
+      // the centre is fixed when the warning starts, so the 2.2 s are yours to use
+      wave = { state:'warn', t:WAVE_WARN, members:[], cx:player.x, cy:player.y, r:waveRadius(), age:0 };
+      Audio_.warn();
+      // a queued toast arrived after the ring had already closed: this one cuts in
+      clearToasts();
+      showToast('ENCIRCLEMENT: a ring is closing. Burn a hole and break out', 2);
+    }
+    return;
+  }
+  if (wave.state === 'warn'){
+    wave.t -= dt;
+    if (wave.t <= 0){
+      const n = waveSize(elapsed);
+      const pool = availableTypes(spawnClock).filter(k => k === 'grunt' || k === 'runner' || k === 'brute' || k === 'splitter');
+      const off = rand(0, TAU), elite = elapsed > 360 ? (simRandom()*n)|0 : -1;
+      for (let i=0;i<n;i++){
+        const a = off + TAU*i/n + rand(-0.06, 0.06);
+        const e = spawnEnemy(pick(pool), { pos:{ x:wave.cx + Math.cos(a)*wave.r, y:wave.cy + Math.sin(a)*wave.r },
+                                           elite: i === elite ? true : undefined });
+        if (e){ e.ringMember = true; wave.members.push(e); }
+      }
+      // a full field (MAX_ENEMIES) can leave no room for the ring: no ring, no reward
+      // a nearly full field leaves no room for a real ring: no ring, no reward
+      if (wave.members.length < Math.ceil(n/2)){ wave = null; waveTimer = rand(50, 70); return; }
+      wave.state = 'live'; wave.age = 0;
+      waveStats.spawned++;
+    }
+    return;
+  }
+  // live: broken when every member is down; expires if dragged out
+  wave.age += dt;
+  let left = 0;
+  let fled = false;
+  for (let i=0;i<wave.members.length;i++){
+    const m = wave.members[i];
+    if (!m.dead) left++;
+    else if (m.recycled) fled = true;
+  }
+  if (left === 0){
+    // only a ring you cut down counts: outrunning it until it is recycled does not
+    if (wave.age <= WAVE_CLEAR_T && !fled){
+      waveStats.broken++;
+      spawnText(player.x, player.y-46, 'RING BROKEN', '#f9e838', 22, 1.5);
+      Audio_.powerup();
+      spawnPickup(player.x + rand(-60,60), player.y + rand(-60,60));
+      addScore(800);
+    }
+    wave = null; waveTimer = rand(50, 70);
+  } else if (wave.age > 40){
+    wave = null; waveTimer = rand(50, 70);
+  }
+}
+
 function updateSpawning(dt){
   const bossFight = bossAlive && bossRef && !bossRef.dead;
 
@@ -3649,7 +3770,7 @@ function updateSpawning(dt){
   if (spawnTimer <= 0){
     // Apply the profile after the floor so density differences remain real late
     // in the run instead of all three profiles collapsing onto 0.26 seconds.
-    spawnTimer = (Math.max(0.24, (1.2 - spawnClock*0.0055) / pr) / DIFF.spawn) * (bossFight ? 2.8 : 1);
+    spawnTimer = (Math.max(0.24, (1.2 - spawnClock*0.0055) / pr) / DIFF.spawn / lateDensity(spawnClock)) * (bossFight ? bossSpawnCut(spawnClock) : 1);
     const types = availableTypes(spawnClock);
     // gentler ramp than the old /85: the field used to saturate to the body cap
     // inside four minutes, after which the director had no headroom left to push
@@ -3674,8 +3795,12 @@ function updateSpawning(dt){
        is a death spiral (they are exactly what you already cannot clear) and it
        drowned the field in the powerup each one drops. Capped, an elite stays what
        the name says: a spike in the wave, not the wave. */
-    const eliteChance = Math.min(0.40,
-      clamp((spawnClock-45) * 0.0011, 0, 0.20) * pr * (crowded ? 2.2 : starving ? 2 : 1) * DIFF.spawn);
+    /* Round 2: with the field no longer emptying itself, `starving` was true almost
+       all run, so the rate sat at its 40% cap from about 3:00: four spawns in ten
+       were elites, and volatile elites became the top cause of death in simulated
+       runs (tools/sim). The rate now tops out under one spawn in five (ELITE_RATE_CAP). */
+    const eliteChance = Math.min(ELITE_RATE_CAP,
+      clamp((spawnClock-45) * 0.0011, 0, 0.20) * pr * (crowded ? 2.2 : starving ? 1.3 : 1) * DIFF.spawn);
     for (let i=0;i<count;i++){
       const isElite = spawnClock > 45 && simRandom() < eliteChance;
       spawnEnemy(pick(types), isElite ? {elite:true} : undefined);
@@ -3704,6 +3829,11 @@ function updateSpawning(dt){
       // Overtime keeps escalating, so outrunning a boss is never a way to freeze
       // the run and farm a low-pressure field forever.
       bossRef.enrage = clamp((bossRef.ageT-45)/40, 0, 2);
+      if (bossRef.isFinal && !bossRef.meltdownWarned && bossRef.ageT >= MELTDOWN_AT){
+        bossRef.meltdownWarned = true;
+        Audio_.warn();
+        showToast('ARCHITECT CORE MELTDOWN: its shielding is failing. Finish it', 2);
+      }
       bossRef.speed = bossRef.baseSpeed * (1 + bossRef.enrage*0.9);
     }
   } else if (!finalSpawned && elapsed >= FINAL_TIME){
@@ -3729,6 +3859,7 @@ function updateSpawning(dt){
   }
 
   updateNode(dt);
+  updateWave(dt, bossFight);
 }
 
 /* ============================= CRATES / PICKUPS / NODES ============================= */
@@ -3764,6 +3895,21 @@ function choosePickupKind(){
   return 'frenzy';
 }
 
+/* POWERUPS ARE MOMENTS, NOT WALLPAPER. Elites and crates rolled a powerup with no
+   limit, and late in a run elites are a large share of every wave: simulated
+   runs collected about 400 powerups in twelve minutes, including ~90 ANNIHILATEs
+   and ~100 CRYO BURSTs, so something froze or wiped the screen every few seconds
+   and Act II never got dangerous (tools/sim, round 2). Random drops now share one
+   cooldown. Boss bounties and secured nodes are earned events and skip it. */
+const PICKUP_DROP_GAP = 8;
+let pickupGateT = 0;
+function dropPickup(x, y){
+  if (elapsed < pickupGateT) return false;
+  pickupGateT = elapsed + PICKUP_DROP_GAP;
+  spawnPickup(x, y);
+  return true;
+}
+
 function spawnPickup(x, y, kind){
   kind = kind || choosePickupKind();
   const s = freeSpot(clamp(x,30,WORLD_W-30), clamp(y,30,WORLD_H-30), 18, 8);
@@ -3797,8 +3943,7 @@ function openCrate(c){
     pendingLevelUps++;
     levelUpReason = 'SUPPLY CACHE';
     spawnText(c.x, c.y-22, 'CACHE: UPGRADE', '#f9e838', 15, 1.3);
-  } else if (r < 0.60){
-    spawnPickup(c.x + rand(-20,20), c.y + rand(-20,20));
+  } else if (r < 0.60 && dropPickup(c.x + rand(-20,20), c.y + rand(-20,20))){
     spawnText(c.x, c.y-22, 'CACHE: POWERUP', '#39ff88', 15, 1.3);
   } else if (r < 0.84){
     healPlayer(player.maxHealth * 0.22);
@@ -4276,6 +4421,15 @@ function firePlayerWeapon(){
   return true;
 }
 
+/* MELTDOWN. The finale must end. Simulated experts with a thin build could dodge
+   the Architect at full hull for five minutes without the damage to finish it
+   (round 2 audit): no win, no loss, nothing happening. From MELTDOWN_AT seconds
+   into the fight its core destabilises and takes steadily more damage, while
+   overtime enrage keeps its fire climbing, so the fight always resolves: a
+   weak build gets there late and under heavier fire, a strong one never sees it. */
+const MELTDOWN_AT = 100, MELTDOWN_RAMP = 30;
+const meltdownMult = e => 1 + Math.max(0, (e.ageT || 0) - MELTDOWN_AT) / MELTDOWN_RAMP;
+
 function damageEnemy(e, dmg, isCrit, quiet){
   if (e.dead || dmg <= 0) return;
   if (e.boss && e.phaseGate > 0) return;
@@ -4284,6 +4438,7 @@ function damageEnemy(e, dmg, isCrit, quiet){
   if (shielded) resist = 1 - (1 - resist) * (1 - CONDUIT_DR);
   if (resist > 0) dmg *= 1 - Math.min(DR_CAP, resist);
   if (player.bigGame && (e.boss || e.elite)) dmg *= (1 + player.bigGame);
+  if (e.isFinal) dmg *= meltdownMult(e);
   if (freezeT > 0 && !e.boss) dmg *= 1.3;          // frozen things shatter
   const cryo = player.cryo;
   if (cryo && cryo.shatter && e.slowT > 0) dmg *= 1.35;
@@ -4405,14 +4560,16 @@ function killEnemy(e){
   }
   if (e.elite){
     if (e.eliteMod.key === 'volatile'){
-      triggerExplosion(e.x, e.y, e.dmg*2.2, 165, e, '#ff8a2e');
+      // 130px, down from 165: auto-aim picks the moment it dies, so the blast has to
+      // be one a player can step out of by keeping an orange elite at arm's length
+      triggerExplosion(e.x, e.y, e.dmg*2.2, VOLATILE_R, e, '#ff8a2e');
       burst(e.x, e.y, '#ff8a2e', 40, {minSpd:150,maxSpd:520,minLife:0.3,maxLife:0.7});
-      if (dist2(player.x,player.y,e.x,e.y) < 165*165) damagePlayer(e.dmg*1.5, false, e.x, e.y, foeLabel(e));
+      if (dist2(player.x,player.y,e.x,e.y) < VOLATILE_R*VOLATILE_R) damagePlayer(e.dmg*1.5, false, e.x, e.y, foeLabel(e));
     }
     // A guaranteed powerup per elite was fine when elites were rare. Once the
     // director learned to spawn them in bunches it carpeted the field in free
     // nukes and freezes, and a resource you trip over stops being a reward.
-    if (simRandom() < 0.45) spawnPickup(e.x, e.y);
+    if (simRandom() < 0.45) dropPickup(e.x, e.y);
     spawnGem(e.x + rand(-12,12), e.y + rand(-12,12), Math.round(e.xp*0.5));
     addScore(300);
     hitStop = Math.max(hitStop, 0.05);
@@ -4456,6 +4613,22 @@ function killEnemy(e){
    melee-range builds stay viable. Its rate limit is the per-enemy touch
    cooldown plus contactGrace, both owned by the caller. */
 let contactGrace = 0;
+/* NO ONE-SHOTS. Enemy damage scales with the clock, so by mid-run a volatile
+   elite's death blast or a Void Reaper strike could exceed a full hull, and
+   auto-aim decides when that elite dies, not you. Simulated runs were dying from
+   100% in a single frame (tools/sim, round 1). One hit now takes at most HIT_CAP
+   of your hull: big attacks still hurt badly, but losing takes a run of mistakes
+   you can see coming, not one.
+   The cap is measured against a REFERENCE hull, the pilot's starting hull grown
+   on the clock, never above your actual max hull. Measured against max hull
+   alone, every late big hit sat at the cap and buying hull stopped buying hits
+   (round 1 audit). Now hull above the reference is extra hits survived, and
+   armour applies after the cap, so both defensive lines keep their value. */
+const HIT_CAP = 0.4;
+const refHull = () => player.baseHull * (1 + elapsed/300);
+function mitigateHit(amount){
+  return Math.min(amount, HIT_CAP * Math.min(player.maxHealth, refHull())) * (1 - player.armor);
+}
 function taintBossFights(){
   for (let i=0;i<enemies.length;i++) if (enemies[i].boss) enemies[i].cleanFight = false;
 }
@@ -4475,7 +4648,7 @@ function contactDamage(amount, sx, sy, src){
     return;
   }
 
-  amount *= (1 - player.armor);
+  amount = mitigateHit(amount);
   player.health -= amount;
   taintBossFights();
   player.hitFlashT = 0.13;
@@ -4507,7 +4680,7 @@ function damagePlayer(amount, ignoreIFrames, sx, sy, src){
     return;
   }
 
-  amount *= (1 - player.armor);
+  amount = mitigateHit(amount);
   player.health -= amount;
   taintBossFights();
   player.invT = 0.55;
@@ -4564,19 +4737,29 @@ function retaliateBlast(){
   retaliating = false;
 }
 
+/* XP needed to clear `level`. The old curve was gentle forever, and XP income
+   rises with kill rate, which rises with power: a feedback loop with nothing to
+   stop it. Simulated runs reached level 50 by 4:00 and 125+ by 12:00 with every
+   line maxed and all nine evolutions owned, after which nothing could touch the
+   pilot (tools/sim baseline). The first ten levels keep the old pacing — the
+   opening is where you learn the systems — and the requirement then climbs fast
+   enough that income cannot outrun it, so a run ends around level 40: room for a
+   build and two or three evolutions, not for everything. */
+const XP_LATE_START = 10, XP_LATE_K = 0.095, XP_LATE_POW = 1.5;
+function xpRequired(level){
+  const late = 1 + Math.pow(Math.max(0, level - XP_LATE_START), XP_LATE_POW) * XP_LATE_K;
+  return Math.round((5 + level*3.6 + Math.pow(level, 1.62)) * late);
+}
+
 function grantXP(amount){
   player.xp += amount * player.xpMult;
   let guard = 0;
   while (player.xp >= player.xpToNext && guard++ < 50){
     player.xp -= player.xpToNext;
     player.level++;
-    /* Past the point where every capped line is finished, levels arrived every
-       six or seven seconds — a card screen interrupting the fight ten times a
-       minute to hand out a fraction of a percent. The curve is untouched up to
-       45 (early pacing was good) and steepens after, so late level-ups stay
-       occasional and stay worth stopping for. */
-    const late = 1 + Math.max(0, player.level - 45) * 0.02;
-    player.xpToNext = Math.round(5 + player.level*3.6 + Math.pow(player.level, 1.62) * late);
+    // see xpRequired(): the curve steepens after level 10 so late level-ups stay
+    // occasional and every card is a real decision
+    player.xpToNext = xpRequired(player.level);
     pendingLevelUps++;
     levelUpReason = 'LEVEL UP';
     if (player.level % 4 === 0) player.rerolls++;
@@ -4650,6 +4833,16 @@ function updatePlayer(dt){
     readKeyboardMove(_mv);
     mvx = _mv.x; mvy = _mv.y;
     if (mvx === 0 && mvy === 0 && padActive){ mvx = _gp.x; mvy = _gp.y; }
+  }
+  // Automated playtests (tools/sim) drive the pilot through this; null in live play.
+  if (botInput){
+    const b = botInput(dt);
+    if (b){
+      const m = Math.hypot(b.x||0, b.y||0);
+      mvx = m > 1 ? b.x/m : (b.x||0); mvy = m > 1 ? b.y/m : (b.y||0);
+      if (b.dash) dashQueued = true;
+      if (b.ult) ultQueued = true;
+    }
   }
   player.mvx = mvx; player.mvy = mvy;
 
@@ -4949,7 +5142,7 @@ function updateEnemies(dt){
     if (!e.boss && !e.elite && !inView(e.x,e.y,320)
         && dist2(e.x,e.y,player.x,player.y) > 1650*1650){
       e.farT += dt;
-      if (e.farT > 9){ e.dead = true; continue; }
+      if (e.farT > 9){ e.dead = true; e.recycled = true; continue; }
     } else e.farT = 0;
 
     if (e.burn > 0){
@@ -5698,6 +5891,7 @@ const cadenceSeed = [];
 const FIXED_DT = 1/60, MAX_CATCHUP_STEPS = 15;
 let simAccumulator = 0, manualAccumulator = 0;
 let manualClock = !!window.__vt_pending;
+let botInput = null;   // test client only: (dt) => {x, y, dash, ult}
 let lastWorkCost = 0.006;
 let idleState = '', idleHadFX = false;
 
@@ -6014,6 +6208,21 @@ function drawPylons(){
    growing ring while it is arming and harmless, a solid filled disc once it
    bites, and a fade as it dies. Ground you can walk on and ground you cannot
    must never look the same for even a frame. */
+// the closing ring: a dashed circle that tightens and pulses while it warns
+function drawWaveWarning(){
+  if (!wave || wave.state !== 'warn') return;
+  const k = 1 - wave.t / WAVE_WARN;
+  ctx.save();
+  ctx.strokeStyle = '#ff2ea6';
+  ctx.globalAlpha = 0.35 + 0.45 * Math.abs(Math.sin(k * 14));
+  ctx.lineWidth = 3;
+  ctx.setLineDash([14, 10]);
+  ctx.beginPath();
+  ctx.arc(wave.cx, wave.cy, wave.r + (1 - k) * 90, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawHazards(){
   if (!hazards.length) return;
   ctx.save();
@@ -6207,6 +6416,7 @@ function render(){
   drawLandmarks();
   drawNode();
   drawHazards();
+  drawWaveWarning();
   drawPylons();
 
   /* ---- crates ---- */
@@ -6413,6 +6623,15 @@ function render(){
     drawGlow(e.x, e.y, e.radius, e.color, 1, e.shape);
     if (e.hitFlash > 0) drawGlow(e.x, e.y, e.radius, '#ffffff', clamp(e.hitFlash/0.09,0,1)*0.6, e.shape);
 
+    // ring member: a yellow pip, the objective colour, so the ring reads as one
+    // target among the crowd
+    if (e.ringMember){
+      ctx.save();
+      ctx.fillStyle = '#f9e838';
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.arc(e.x, e.y - e.radius - 7, 3.2, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
     // tethered: three rotating shield plates in the conduit's magenta, solid
     // where the elite ring is dashed, so the two never read as the same word
     if (isLinked(e)){
@@ -6770,7 +6989,7 @@ function updateHUD(){
     hudEls.healthGhost.style.width = hpPct + '%';
     hudPrev.hp = hpPct;
   }
-  const hpTxt = Math.ceil(player.health) + ' / ' + Math.round(player.maxHealth);
+  const hpTxt = Math.ceil(Math.min(player.health, player.maxHealth)) + ' / ' + Math.ceil(player.maxHealth);
   if (hpTxt !== hudPrev.hpTxt){ hudEls.hpText.textContent = hpTxt; hudPrev.hpTxt = hpTxt; }
 
   const sc = player.shield ? player.shield.charges : 0;
@@ -7020,9 +7239,10 @@ function resetGame(){
   liveGemCount = 0;
   elapsed = 0; spawnClock = 0; killCount = 0; score = 0;
   comboCount = 0; comboTimer = 0; bestCombo = 0; threatLevel = 1;
-  shakeMag = 0; shakeT = 0; shakeAng = 0; hitStop = 0; freezeT = 0; contactGrace = 0;
+  shakeMag = 0; shakeT = 0; shakeAng = 0; hitStop = 0; freezeT = 0; contactGrace = 0; pickupGateT = 0;
   dodgeCount = 0;
   bossSpawnedCount = 0; bossKills = 0; nextBossTime = 55; bossAlive = false; bossRef = null; bossCycle = {};
+  wave = null; waveTimer = 0; waveStats = { spawned:0, broken:0 };
   nodesHeld = 0; node = null; nodeTimer = 26;
   overloadCount = 0; damageDealt = 0;
   spawnTimer = 0.8; pendingLevelUps = 0; crateSpawnTimer = 14;
@@ -7877,6 +8097,37 @@ if (manualClock){
     levelUp:() => { pendingLevelUps++; levelUpReason='TEST LEVEL'; showLevelUpCard(); },
     clearThreats:purgeActiveThreats,
     snapshot:renderGameToText,
+    /* Playtest harness (tools/sim). `play` starts a run with a given pilot and
+       threat profile, `setBot` installs a per-tick input function, `world` hands
+       the bot live references, `pick`/`skip` resolve a level-up without the
+       anti-misclick lock, and `gain` scores an offer the way the card preview does. */
+    play:(classId, diffId) => {
+      selectedClass = classById(classId).id;
+      DIFF = diffById(diffId); selectedDifficulty = DIFF.id;
+      startGame();
+      return { pilot:player.classId, difficulty:DIFF.id };
+    },
+    setBot:fn => { botInput = typeof fn === 'function' ? fn : null; },
+    world:() => ({ state, elapsed, spawnClock, threatLevel, killCount, bossKills, bossAlive,
+                   boss:bossRef && !bossRef.dead ? bossRef : null, finalSpawned, wonRun, endless,
+                   deathCause, damageDealt, pendingLevelUps, player, enemies, hazards, pylons, pickups,
+                   crates, node, ebullets:EBULLETS.items, gems:GEMS.items, maxEnemies:MAX_ENEMIES,
+                   pressure:pressureSmooth, worldW:WORLD_W, worldH:WORLD_H,
+                   wave, waveStats:{ ...waveStats } }),
+    pick:idx => { cardsWrap._locked = false; pickCard(idx); return state; },
+    skip:() => { cardsWrap._locked = false; skipLevelUp(); return state; },
+    reroll:() => { doReroll(); return state; },
+    picks:() => (cardsWrap._picks || []).map(o => ({ id:o.u.id, evo:!!o.u.evo, stacks:o.stacks, rarity:o.rarity.key })),
+    gain:idx => {
+      const o = (cardsWrap._picks || [])[idx];
+      if (!o) return null;
+      const c = previewPlayer();
+      o.u.apply(c, o.stacks);
+      const d0 = estimatedDPS(player), e0 = effectiveHP(player);
+      return { dps:d0 > 0 ? estimatedDPS(c)/d0 - 1 : 0, ehp:e0 > 0 ? effectiveHP(c)/e0 - 1 : 0 };
+    },
+    estimate:() => ({ dps:estimatedDPS(player), ehp:effectiveHP(player) }),
+    continueRun:() => { continueRun(); return state; },
     // earned ids in registry order, the saved career totals, and this run's unlocks
     achievements:() => ({ earned:earnedAchievementIds(), totals:{ ...achState.totals },
                           wins:Object.keys(achState.wins), run:newAchievements.slice() }),
