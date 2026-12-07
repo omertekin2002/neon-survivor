@@ -307,10 +307,11 @@ recipe furthest along, with a small +0.03 nudge.
 
 1. **`DMG_LATE`:** enemy damage climbs an extra 50% between 6:00 and 12:00.
    The hit cap keeps any single hit survivable.
-2. **`XP_LATE_K`:** goes from 0.06 to 0.075, so winners land at about level
-   37–43 instead of 42–56.
-3. **Architect:** hull index goes from 2.6 to 3.0, and damage index from 4.25
-   to 5.
+2. **`XP_LATE_K`:** goes from 0.06 to 0.075. The mean level over all runs
+   dropped to 37, but winners still land at level 44–54. See the audit below.
+3. **Architect:** hull index goes from 2.6 to 3.0. The damage index was also
+   raised from 4.25 to 5, then reverted. Every Architect shot already exceeds
+   `HIT_CAP`, so the change did nothing.
 4. **TEMPEST:** gets 10% armour.
 
 **Results** (VETERAN, 32 seeds; before = round 3, pooled audit numbers):
@@ -344,3 +345,36 @@ of bunching at 2:00–3:40, but it sits just under the band.
 - **TEMPEST is at 28%,** just under the band.
 - **The pilot gate is `warnOnly`** until all five pilots are measured on
   32 seeds.
+
+**Independent audit, round 4.**
+
+Remaining pilots (average bot, 32 seeds):
+
+| Pilot | Win rate | Notes |
+|---|---|---|
+| WARDEN | 38% | Tension under 15% in five minutes between 3 and 10 |
+| REAPER | 47% | |
+| ECHO | 34% | 25% on held-out seeds; deaths bunch at 3:15–3:32; finales up to 276 s plus one timeout |
+
+Other findings:
+
+- **Reproducibility:** confirmed. Seeds 25–28 replayed identically, including
+  card picks.
+- **Level and evolution bands only pass because early deaths pull the averages
+  down.** Winners sit at a median level of 46–49 with 4.5–4.7 evolutions. The
+  gate should measure winners.
+- **`DMG_LATE` saturates `HIT_CAP` from about 10:30,** so every late hit costs
+  the same 40% of hull.
+- **The pilot gate checks almost nothing.** Win rate is `warnOnly`, so pilot
+  runs can fail only on errors or one-shots.
+- **Climax:** the screenshots show the finale can still be a formality for a
+  strong build (26 s, no hits taken). Routine-boss banners overlap the
+  Architect's phases.
+
+Round 5 plan:
+
+1. Authored encirclement waves in Acts II and III, so the threat is more hits
+   rather than bigger ones.
+2. Winners' level held to 40–45, and gated on winners.
+3. ECHO's early cliff.
+4. Restore a real pilot gate.

@@ -3232,10 +3232,13 @@ const hpScale  = t => (1 + t*0.016 + Math.pow(t/86, 1.85)) * (1 + HP_LATE*smooth
    both), so a curve this shallow meant that from about the four-minute mark
    nothing on the field could meaningfully hurt you. The first two minutes are
    near-identical on purpose — the opening was well paced — and the gap widens from
-   there: roughly +10% at 2:00, +25% at 4:00, +35% by 12:00. */
+   there: roughly +10% at 2:00, +25% at 4:00, +35% by 12:00 before the round 4
+   ramp below (about double the old curve at 12:00 with it). */
 /* Round 4: from 6:00 on, held-out simulated experts sat at 87-100% hull in every
    minute (tension 0%). Act III hits now climb an extra 50% by 12:00, which the
-   per-hit cap keeps survivable but no longer ignorable. */
+   per-hit cap keeps survivable but no longer ignorable. Known limit (round 4
+   audit): from about 10:30 most hits already sit at HIT_CAP, so past that
+   point this ramp changes little; more hits, not bigger ones, is the next lever. */
 const DMG_LATE = 0.5;
 const dmgScale = t => (1 + t*0.0058 + Math.pow(t/170, 1.5)) * (1 + DMG_LATE*smoothstep(360, 720, t)) * DIFF.dmg;
 /* Speed was capped at +36%, and the comment here used to claim that was enough to
@@ -3554,7 +3557,7 @@ function spawnBoss(forceKey){
   // dramatically larger Architect than a player who stalled them.
   const indexScale = isFinal ? 3.0 : 1 + Math.min(idx,9)*0.42;
   const baseHp  = 340 * hpScale(elapsed)  * indexScale;
-  const damageIndex = isFinal ? 5 : Math.min(idx,9);
+  const damageIndex = isFinal ? 4.25 : Math.min(idx,9);
   const baseDmg = 18  * dmgScale(elapsed) * (1 + damageIndex*0.1);
 
   // Drop it a screen away in open ground. Clamping a single angle against the
@@ -6880,7 +6883,7 @@ function updateHUD(){
     hudEls.healthGhost.style.width = hpPct + '%';
     hudPrev.hp = hpPct;
   }
-  const hpTxt = Math.ceil(player.health) + ' / ' + Math.round(player.maxHealth);
+  const hpTxt = Math.ceil(Math.min(player.health, player.maxHealth)) + ' / ' + Math.ceil(player.maxHealth);
   if (hpTxt !== hudPrev.hpTxt){ hudEls.hpText.textContent = hpTxt; hudPrev.hpTxt = hpTxt; }
 
   const sc = player.shield ? player.shield.charges : 0;
