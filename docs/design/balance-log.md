@@ -212,11 +212,17 @@ node tools/sim/run.mjs --seeds 1-24 --skills average,expert --max 1000          
 These changes made the game easier for the bots, because nodes give a heal, a
 level and a powerup.
 
-A finding worth a future round: an expert draft that chases evolutions lost
-*more* runs than plain greedy drafting. With the planner draft, the expert won
-56% against 81% for greedy, on seeds 1–16. Building toward an evolution
-currently costs you power in minutes 3–6. That makes evolutions a trap, when
-they should be the thing you strive for.
+An early reading that "evolutions are a trap" was retracted after the audit.
+The expert bot's 'planner' draft lost more runs than greedy drafting (56% vs
+81% wins, seeds 1–16), but that came from how the bot drafted, not from the game:
+
+- The planner's bonus (+0.12, added once per matching recipe) swamped the
+  card-gain estimate.
+- The bonus pushed the bot into lines that `estimatedDPS` can't value.
+
+The real design finding points the other way. Greedy bots already finish 3.7–5.1
+evolutions, because evolution cards are taken the moment they appear. Evolutions
+arrive almost free instead of being a commitment.
 
 **Game changes.**
 
@@ -254,3 +260,35 @@ they should be the thing you strive for.
   widening the band.
 - **Expert tension in Act II is 0–8%.** Experts cruise between bosses.
 - **Evolutions are a trap**, as described above.
+
+**Independent audit on held-out seeds 25–40** (pooled with seeds 1–16, 32 seeds):
+
+| | Seeds 1–16 | Seeds 25–40 | Pooled | Target |
+|---|---|---|---|---|
+| STRIKER average | 38% | 69% | 53% | 30–55 |
+| TEMPEST average | 44% | 25% | 34% | 30–55 |
+| WARDEN average | 56% | 50% | 53% | 30–55 |
+| STRIKER expert | 75% | 100% | 88% | 60–85 |
+| STRIKER novice | 38% | 25% | 31% | 0–20 |
+
+16-seed results swung by up to 31 points between seed sets, so 16 seeds is not
+enough to make a claim. From round 4 on, claims use 32 seeds.
+
+What the audit found on held-out seeds:
+
+- **Pilot parity:** the real spread is about 34–53% pooled, not 38–56%.
+- **Expert tension:** 0% in every minute.
+- **Finale:** none of 43 Architect fights killed a bot. It always resolves, but
+  it isn't yet an exam.
+- **Levels and evolutions:** winners reach level 42–56 with 3.7–5.1 evolutions,
+  above the 35–50 and 2–4 targets.
+- **Gate bands:** the bands in `targets.json` had drifted wider than
+  philosophy.md. Round 4 should gate against the philosophy's bands.
+
+Round 4 priorities:
+
+1. Make the late game and finale bite for strong builds. Targets: expert at
+   most 85% wins, expert tension at least 15%.
+2. Fix TEMPEST's 2:00–3:40 cliff, with something other than more hull.
+3. Fix the sim: make the planner draft selectable with a sane bonus, make the
+   novice truly casual, and use 32 seeds per claim.
