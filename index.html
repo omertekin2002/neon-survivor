@@ -2962,9 +2962,21 @@ function evoMet(u, p){
   for (let i=0;i<u.req.length;i++) if ((p.up[u.req[i][0]]||0) < u.req[i][1]) return false;
   return true;
 }
+/* Evolution slots (round 7). Winners finished with 4-5 evolutions against a
+   target of 2-4 (tools/sim rounds 1-6): every recipe you completed was
+   guaranteed in the next draft, so a long run ended with nearly the whole
+   ladder. Your first evolution comes when you complete it. Each one after that
+   also needs a level: 22, 34, 46, then 58 and up. A completed recipe waiting on
+   its level is something to strive for, and it shows in the tracker. */
+const EVO_SLOT_BASE = 10, EVO_SLOT_STEP = 12;
+function evoSlotLevel(k){ return k <= 0 ? 0 : EVO_SLOT_BASE + EVO_SLOT_STEP * k; }
+function evoSlotOpen(p){
+  p = p || player;
+  return p.level >= evoSlotLevel(Object.keys(p.evolved).length);
+}
 function evoReady(u, p){
   p = p || player;
-  return !p.evolved[u.id] && evoMet(u, p);
+  return !p.evolved[u.id] && evoMet(u, p) && evoSlotOpen(p);
 }
 const EVOLUTIONS = upgradePool.filter(u => u.evo);
 const upgradeById = {};
@@ -3013,11 +3025,18 @@ function eligibleEvolutions(){
    happen at a level-up, and it used to arrive with no warning at all — you either
    noticed the gold card or you did not. Announcing the moment the requirements
    land turns it into something you were building toward. */
-let evoAnnounced = {};
+let evoAnnounced = {}, evoWaitAnnounced = {};
 function checkEvoUnlocks(){
   for (let i=0;i<EVOLUTIONS.length;i++){
     const u = EVOLUTIONS[i];
-    if (evoAnnounced[u.id] || !evoReady(u)) continue;
+    if (evoAnnounced[u.id] || player.evolved[u.id] || !evoMet(u)) continue;
+    if (!evoSlotOpen()){
+      // the recipe is done but the next slot is not open yet: say when it will be
+      if (evoWaitAnnounced[u.id]) continue;
+      evoWaitAnnounced[u.id] = 1;
+      showToast('RECIPE COMPLETE — ' + u.name() + ' unlocks at level ' + evoSlotLevel(evoCount()), 1);
+      continue;
+    }
     evoAnnounced[u.id] = 1;
     showToast('EVOLUTION AVAILABLE — ' + u.name() + ' is guaranteed in upgrade drafts', 1);
     Audio_.ultReady();
@@ -3041,6 +3060,8 @@ function rollOffers(n){
   n = n || 3;
   const offers = [];
   const evos = eligibleEvolutions();
+  // the draft itself is the announcement: no toast after you have seen the card
+  for (let i=0;i<evos.length;i++) evoAnnounced[evos[i].id] = 1;
   // Every ready evolution gets priority, not one random winner. If more recipes
   // are ready than there are slots, the remainder stay guaranteed next draft.
   while (offers.length < n && evos.length){
@@ -3687,24 +3708,33 @@ const ELITE_RATE_CAP = 0.18;
    asks a question: a telegraphed ring of melee bodies closes on you, and you
    either burn a hole and break out or get pinned. Breaking the ring fast pays a
    powerup, so it is something to go for, not just something to survive.
-   Waves start at 4:00, come every 50-70 s while no boss is up, and grow with time. */
-const WAVE_FROM = 240, WAVE_WARN = 2.2, WAVE_CLEAR_T = 22;
+   Waves start at 3:00 (round 7; it was 4:00), come once in every gap between
+   bosses, and grow with time. */
+const WAVE_FROM = 180, WAVE_WARN = 2.2, WAVE_CLEAR_T = 22;
+/* Round 7: the wave clock paused for every boss fight, and bosses take most of
+   the mid-game, so only 1.9 rings fired per average run and 2.8 per expert run.
+   Now every boss kill schedules the next ring at 35-50% of the gap to the next
+   boss, and a boss waits for a live ring to resolve. The mid-game becomes a
+   rhythm: boss, breather, ring, breather, boss. */
+const WAVE_GAP_LO = 0.35, WAVE_GAP_HI = 0.5;
 /* The ring has to be ON SCREEN to be a decision: at 470 px it sat past the edge
    of a 720 px-tall view (round 5 audit). It closes at 42% of the shorter side,
    clamped so a phone still gets room to move. */
 const waveRadius = () => clamp(0.42 * Math.min(W, H), 230, 380);
-let wave = null, waveTimer = 0, waveStats = { spawned:0, broken:0 };
+let wave = null, waveTimer = 0, waveStats = { warned:0, spawned:0, broken:0, cancelled:0 };
 function waveSize(t){ return Math.round(clamp(12 + (t - WAVE_FROM)/25, 12, 30) * DIFF.spawn); }
 function updateWave(dt, bossFight){
   // the finale owns the arena; Endless gets waves back
   if (elapsed < WAVE_FROM || (finalSpawned && !endless)) { wave = null; return; }
   if (!wave){
-    if (waveTimer <= 0) waveTimer = rand(50, 70) * 0.5;   // first wave soon after 4:00
-    if (bossFight || elapsed > FINAL_LOCKOUT) return;
+    if (waveTimer <= 0) waveTimer = rand(50, 70) * 0.5;   // first wave soon after 3:00
+    // Endless runs past the lockout for good, and gets its rings back (round 7 audit)
+    if (bossFight || (elapsed > FINAL_LOCKOUT && !endless)) return;
     waveTimer -= dt;
     if (waveTimer <= 0){
       // the centre is fixed when the warning starts, so the 2.2 s are yours to use
       wave = { state:'warn', t:WAVE_WARN, members:[], cx:player.x, cy:player.y, r:waveRadius(), age:0 };
+      waveStats.warned++;
       Audio_.warn();
       // a queued toast arrived after the ring had already closed: this one cuts in
       clearToasts();
@@ -3726,7 +3756,7 @@ function updateWave(dt, bossFight){
       }
       // a full field (MAX_ENEMIES) can leave no room for the ring: no ring, no reward
       // a nearly full field leaves no room for a real ring: no ring, no reward
-      if (wave.members.length < Math.ceil(n/2)){ wave = null; waveTimer = rand(50, 70); return; }
+      if (wave.members.length < Math.ceil(n/2)){ waveStats.cancelled++; wave = null; waveTimer = rand(50, 70); return; }
       wave.state = 'live'; wave.age = 0;
       waveStats.spawned++;
     }
@@ -3839,7 +3869,7 @@ function updateSpawning(dt){
   } else if (!finalSpawned && elapsed >= FINAL_TIME){
     finalSpawned = true;
     spawnBoss('architect');
-  } else if (elapsed >= nextBossTime && (finalSpawned || elapsed < FINAL_LOCKOUT)){
+  } else if (elapsed >= nextBossTime && !wave && (finalSpawned || elapsed < FINAL_LOCKOUT)){
     // the minute before the finale is left clear so the two fights never overlap
     spawnBoss();
   }
@@ -4586,6 +4616,8 @@ function killEnemy(e){
     // further apart the better you did — by the fifth kill you were waiting a
     // minute and a half between the parts of the game that have a shape to them.
     nextBossTime = elapsed + Math.min(78, 54 + bossKills*5);
+    // one ring in every gap between bosses, a little before halfway (round 7)
+    waveTimer = (nextBossTime - elapsed) * rand(WAVE_GAP_LO, WAVE_GAP_HI);
     hitStop = Math.max(hitStop, 0.22);
     Audio_.bossDown();
     Audio_.setIntensity(0.4);
@@ -4625,6 +4657,31 @@ let contactGrace = 0;
    (round 1 audit). Now hull above the reference is extra hits survived, and
    armour applies after the cap, so both defensive lines keep their value. */
 const HIT_CAP = 0.4;
+/* Burst guard (round 7). HIT_CAP stops one hit from killing you, but a burst
+   of hits could still: a novice caught by a closing ring at 5:57 went from 70%
+   hull to dead in 0.9 s, through a shooter round, two swarm contacts and a
+   bomber (sim seed 31). Once the hits in the last second add up to a fifth of
+   your hull, you get a grace window before anything else lands. With the cap
+   that means no burst can take you from above 60% hull to zero: 20% plus one
+   capped 40% hit at most. After the grace, you have had time to dash. */
+const BURST_WINDOW = 1.0, BURST_LIMIT = 0.2, BURST_GRACE = 1.0;
+let burstHits = [], hitLog = [];
+function noteHit(amount, src, kind){
+  burstHits.push(elapsed, amount);
+  while (burstHits.length && elapsed - burstHits[0] > BURST_WINDOW) burstHits.splice(0, 2);
+  let sum = 0;
+  for (let i=1;i<burstHits.length;i+=2) sum += burstHits[i];
+  if (sum >= BURST_LIMIT * player.maxHealth){
+    player.invT = Math.max(player.invT, BURST_GRACE);
+    contactGrace = Math.max(contactGrace, BURST_GRACE);
+    burstHits.length = 0;
+  }
+  // the last few hits, for the sim's one-shot diagnostics (test client only)
+  if (manualClock){
+    hitLog.push({ t:+elapsed.toFixed(2), dmg:Math.round(amount), hp:Math.round(player.health), src:src || '', kind:kind === true ? 'raw' : (kind || 'hit') });
+    if (hitLog.length > 8) hitLog.shift();
+  }
+}
 const refHull = () => player.baseHull * (1 + elapsed/300);
 function mitigateHit(amount){
   return Math.min(amount, HIT_CAP * Math.min(player.maxHealth, refHull())) * (1 - player.armor);
@@ -4651,6 +4708,7 @@ function contactDamage(amount, sx, sy, src){
   amount = mitigateHit(amount);
   player.health -= amount;
   taintBossFights();
+  noteHit(amount, src, 'contact');
   player.hitFlashT = 0.13;
   addShake(6);
   comboCount = Math.floor(comboCount * 0.5);
@@ -4684,6 +4742,7 @@ function damagePlayer(amount, ignoreIFrames, sx, sy, src){
   player.health -= amount;
   taintBossFights();
   player.invT = 0.55;
+  noteHit(amount, src, ignoreIFrames);
   player.hitFlashT = 0.15;
   addShake(9);
   hitStop = Math.max(hitStop, 0.055);
@@ -7242,13 +7301,13 @@ function resetGame(){
   shakeMag = 0; shakeT = 0; shakeAng = 0; hitStop = 0; freezeT = 0; contactGrace = 0; pickupGateT = 0;
   dodgeCount = 0;
   bossSpawnedCount = 0; bossKills = 0; nextBossTime = 55; bossAlive = false; bossRef = null; bossCycle = {};
-  wave = null; waveTimer = 0; waveStats = { spawned:0, broken:0 };
+  hitLog = []; burstHits = []; wave = null; waveTimer = 0; waveStats = { warned:0, spawned:0, broken:0, cancelled:0 };
   nodesHeld = 0; node = null; nodeTimer = 26;
   overloadCount = 0; damageDealt = 0;
   spawnTimer = 0.8; pendingLevelUps = 0; crateSpawnTimer = 14;
   hitStopCd = 0; deathCause = '';
   finalSpawned = false; finalWarned = false; wonRun = false; endless = false;
-  evoAnnounced = {}; statsFromPause = false;
+  evoAnnounced = {}; evoWaitAnnounced = {}; statsFromPause = false;
   Audio_.setBossMode(false);
   newUnlocks = [];
   newAchievements = []; flawlessBoss = false;
@@ -7608,9 +7667,11 @@ function buildStatsHTML(){
       return '<i class="' + (have >= r[1] ? 'met' : '') + '">'
            + upgradeById[r[0]].name(p) + ' ' + have + '/' + r[1] + '</i>';
     }).join(' &middot; ');
+    const slotLv = evoSlotLevel(Object.keys(p.evolved).length);
+    const waiting = !owned && missing === 0 && p.level < slotLv;
     return { u, owned, missing, reqs,
-             cls: owned ? 'owned' : (missing === 0 ? 'ready' : 'locked'),
-             tag: owned ? 'ACQUIRED' : (missing === 0 ? 'READY' : missing + ' TO GO') };
+             cls: owned ? 'owned' : (missing === 0 && !waiting ? 'ready' : 'locked'),
+             tag: owned ? 'ACQUIRED' : (waiting ? 'AT LV ' + slotLv : (missing === 0 ? 'READY' : missing + ' TO GO')) };
   }).sort((a,b) => (a.owned?1:0)-(b.owned?1:0) || a.missing - b.missing);
 
   html += '<div class="statSection">EVOLUTIONS</div><div class="statGrid">'
@@ -8113,7 +8174,7 @@ if (manualClock){
                    deathCause, damageDealt, pendingLevelUps, player, enemies, hazards, pylons, pickups,
                    crates, node, ebullets:EBULLETS.items, gems:GEMS.items, maxEnemies:MAX_ENEMIES,
                    pressure:pressureSmooth, worldW:WORLD_W, worldH:WORLD_H,
-                   wave, waveStats:{ ...waveStats } }),
+                   wave, waveTimer, nextBossTime, waveStats:{ ...waveStats }, hitLog:hitLog.slice() }),
     pick:idx => { cardsWrap._locked = false; pickCard(idx); return state; },
     skip:() => { cardsWrap._locked = false; skipLevelUp(); return state; },
     reroll:() => { doReroll(); return state; },

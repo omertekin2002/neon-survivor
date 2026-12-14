@@ -495,3 +495,114 @@ The pilot spread narrowed from 37 points (13–50%) to 13 points (28–41%).
 - Expert tension is still 0–13% in most minutes.
 - Winners finish 4–5 evolutions, above the 2–4 target.
 - Only 1.2–2.8 waves fire per run, because boss fights pause the wave clock.
+
+## Round 7: a rhythm in the mid-game, evolutions you work toward
+
+**Problems** (round 6 baseline, reproduced exactly on `main`):
+
+- The wave clock paused for every boss fight. Bosses fill most of the
+  mid-game, so only 1.9 rings fired per average run and 2.8 per expert run.
+- Winners finished 4.7 evolutions (expert) and 3.8 (average), against a target
+  of 2–4. Every completed recipe was guaranteed in the next draft, so a long
+  run collected most of the ladder.
+- Expert tension was 0–13% in most minutes.
+
+**Changes.**
+
+1. **One ring in every gap between bosses.** Every boss kill sets the wave timer
+   to 35–50% of the gap to the next boss (`WAVE_GAP_LO`, `WAVE_GAP_HI`). A boss
+   waits until a ring has resolved, so the two never stack. The mid-game now
+   runs boss, breather, ring, breather, boss.
+2. **Waves start at 3:00** (`WAVE_FROM` 240 → 180). Ring size still grows from
+   12 at the start, so rings reach a given size a minute earlier than before.
+3. **Evolution slots.** Your first evolution comes when you complete its
+   recipe. Each one after that also needs a level: 22, 34, 46, then 58 and up
+   (`evoSlotLevel(k) = 10 + 12k`). A completed recipe that is waiting shows
+   `AT LV n` in the tracker, with a one-time toast. The draft itself is now the
+   announcement, so no toast arrives after you've already seen the card.
+4. **Burst guard.** The first gate run with changes 1–3 passed every band but
+   flagged one one-shot death. A novice caught by a closing ring went from 70%
+   hull to dead in 0.9 s: a shooter round, two swarm contacts and a bomber
+   (seed 31). `HIT_CAP` limits one hit, not a burst. Now, once the hits in the
+   last second (`BURST_WINDOW`) add up to 20% of hull (`BURST_LIMIT`), you get
+   1 s of grace from hits and contact (`BURST_GRACE`). With the cap, no burst
+   can take you from above 60% hull to zero: at most 20% plus one capped 40% hit.
+5. **Diagnostics.** In the test client, the game keeps the last eight hits
+   (`world().hitLog`) and the sim stores them as `lastHits` on every run. Any
+   future one-shot can be traced the way seed 31 was. `waveStats` also counts
+   warned and cancelled rings.
+
+**Results** (VETERAN, STRIKER, seeds 1–16 and 25–40, `--max 1000`). Round 7 is
+the final gate run (`node tools/sim/check.mjs --out tools/sim/out/gate7.json`).
+The middle column has changes 1–3 only.
+
+```
+node tools/sim/run.mjs --seeds 1-16,25-40 --skills average,expert --max 1000 --out tools/sim/out/r7b.json   # the "1–3 only" column; run on the final code for round 7
+```
+
+| Average bot | Round 6 | 1–3 only | Round 7 |
+|---|---|---|---|
+| Win rate | 31% | 41% | 50% |
+| Rings per run | 1.9 | 2.9 | 3.2 |
+| Rings broken | 1.7 | 2.4 | 2.7 |
+| Winners' evolutions | 3.8 | 3.5 | 3.3 |
+| Tension, minutes 3–12 | 15–44% | 0–29% | 10–26% |
+| One-shot deaths | 0 | 0 | 0 |
+
+| Expert bot | Round 6 | 1–3 only | Round 7 |
+|---|---|---|---|
+| Win rate | 75% | 75% | 69% |
+| Rings per run | 2.8 | 3.4 | 3.3 |
+| Winners' evolutions | 4.7 | 3.3 | 3.4 |
+| Tension, minutes 5–11 | 0–13% | 10–20% | 8–26% |
+
+| Average bot, pilot | Round 6 | Round 7 |
+|---|---|---|
+| STRIKER | 31% | 50% |
+| TEMPEST | 31% | 25% |
+| WARDEN | 28% | 41% |
+| REAPER | 41% | 47% |
+| ECHO | 34% | 41% |
+
+The novice bot wins 6%, the same as round 6. The gate passes with no one-shot
+deaths.
+
+- **Evolutions.** Winners now finish 3.3–3.4, inside the 2–4 target.
+- **Rings.** The average bot now meets 3.2 rings a run, up from 1.9. The
+  expert meets 3.3, up from 2.8.
+- **Expert tension.** It is no longer flat. Every minute from 5 to 11 sits at
+  8–26%, up from 0–13% with a dead minute at 7.
+- **Average-bot tension.** Changes 1–3 alone left minute 10 dead (0%). With
+  the burst guard, every minute from 3 to 12 is at 10–26%. Minute 9 at 10% is
+  just under the 15% floor.
+- **Win rates.** Average STRIKER went from 31% to 50%. The burst guard is a
+  real buff: runs that used to die in a burst now survive at low hull. 50% is
+  still inside the 30–55% band, but near its top. Expert win rate went from
+  75% to 69%, so the gap between skill levels narrowed a little: 6% → 50% → 69%.
+
+**Tried and reverted.** Cutting the boss-kill heal from 25% to 12% didn't
+raise expert tension (7–14%, against 10–20% with changes 1–3 only). It pushed
+average-bot deaths into the opening instead: 8 of 19 deaths came before 3:30.
+The heal protects weaker players more than strong ones, so it stays.
+
+**Audit** (independent read of the diff and the numbers):
+
+- Endless never fired rings. The wave clock stopped at the 11:00 lockout
+  even in Endless, contradicting round 6's "waves return in Endless". Fixed.
+  Only Endless is affected, so the gate numbers stand.
+- A boss killed before 3:00 schedules a ring that counts down only after
+  3:00, so the first ring can come later than "soon after 3:00". This is
+  timing, not a hang. It's left as is, because fixing it would change every
+  seeded run.
+- The "8 of 19" figure for the heal cut was first written as 9 of 19.
+  Corrected.
+
+**Open.**
+
+- TEMPEST fell to 25%, the floor of its band, and the pilot spread widened from
+  13 points to 25 (25–50%). TEMPEST is the first target for round 8.
+- Average STRIKER at 50% is near the top of its band. If round 8 makes
+  average runs any easier, it needs to give some of that back.
+- Expert tension is up, but still below average-bot tension. The expert bot
+  dodges far better than any person, so a real expert's tension is probably
+  higher. Don't chase this number further with the bot alone.

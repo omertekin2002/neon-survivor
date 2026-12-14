@@ -126,7 +126,7 @@ export async function playRun(page, job, opts) {
       damageTaken: L.damageTaken, hits: L.hits, dashes: L.dashes, ults: L.ults,
       pickups: L.pickups, bossSeconds: L.bossSeconds, waves: w.waveStats,
       lowHpSeconds: L.lowHpSeconds, critSeconds: L.critSeconds, minHpFrac: L.minHpFrac,
-      samples: L.samples,
+      samples: L.samples, lastHits: w.hitLog || [],
     };
   });
   const rec = { ...job, outcome, winTime, deathTime: res.died ? res.elapsed : null, endTime: res.elapsed,
